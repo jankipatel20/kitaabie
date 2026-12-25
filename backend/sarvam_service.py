@@ -33,7 +33,63 @@ def get_client() -> SarvamAI:
 
 
 def _get_profile(lang_key: str) -> Dict[str, str]:
-    return LANGUAGE_PROFILES.get(lang_key, LANGUAGE_PROFILES["hinglish"])
+    if lang_key in LANGUAGE_PROFILES:
+        return LANGUAGE_PROFILES[lang_key]
+    return LANGUAGE_PROFILES["en-IN"]
+
+
+def detect_language_and_script(
+    text: str, fallback: str = "en-IN"
+) -> Tuple[str, str]:
+    """Use Sarvam's built-in language detector to identify both language & script.
+
+    Example: "bhai aa habit mast che" -> ("gu-IN", "Latn") so we know it's Gujlish
+    and can mirror the reader's exact style with zero toggles!
+    """
+    sample = (text or "").strip()[:500]
+    if not sample:
+        return fallback, "Latn"
+    try:
+        resp = get_client().text.identify_language(input=sample)
+        lang = resp.language_code or fallback
+        script = resp.script_code or "Latn"
+        if lang not in LANGUAGE_PROFILES:
+            lang = fallback if fallback in LANGUAGE_PROFILES else "en-IN"
+        return lang, script
+    except Exception:
+        return (fallback if fallback in LANGUAGE_PROFILES else "en-IN"), "Latn"
+
+
+def resolve_mirror_language(
+    *,
+    requested_language: str,
+    user_text: str,
+    audio_detected_lang: Optional[str] = None,
+    fallback: str = "en-IN",
+) -> Tuple[str, str]:
+    """Return (language_key, script_code) to mirror the user naturally.
+
+    - If the caller passed language="auto", we detect from audio (Saaras v4) and/or
+      text (identify_language) so Gujlish/Hinglish/Tanglish/English just works.
+    - If the caller passed an explicit language, we honor it directly.
+    """
+    if requested_language and requested_language != "auto":
+        return (
+            requested_language
+            if requested_language in LANGUAGE_PROFILES
+            else fallback,
+            "Latn" if requested_language in ("en-IN", "hinglish") else "Native",
+        )
+
+    detected_text_lang, script_code = detect_language_and_script(
+        user_text, fallback=audio_detected_lang or fallback
+    )
+    if audio_detected_lang and audio_detected_lang in LANGUAGE_PROFILES:
+        # Trust Saaras audio detection if text detector only returned English for
+        # short Romanized code-mixed utterances (e.g., "bro aa concept explain kar").
+        if detected_text_lang == "en-IN" and audio_detected_lang != "en-IN":
+            return audio_detected_lang, script_code
+    return detected_text_lang, script_code
 
 
 def _extract_json(raw_text: str) -> Any:
@@ -167,7 +223,7 @@ def generate_dialogue_script(
     if language == "hinglish":
         lang_instruction = (
             "Write in natural, crisp Hinglish (Roman script, everyday Indian phrasing "
-            "like friends chatting over chai). Keep technical terms natural."
+            "like friends chatting over chai). Keep common English words natural."
         )
     elif language == "en-IN":
         lang_instruction = (
@@ -175,8 +231,11 @@ def generate_dialogue_script(
         )
     else:
         lang_instruction = (
-            f"Write naturally in {profile['label']} using conversational spoken tone "
-            "(not stiff formal prose). Use native script so TTS sounds great."
+            f"Write naturally in everyday spoken {profile['label']}—the way real friends "
+            "talk over chai in India today (NOT stiff formal/textbook prose). Let common "
+            "English concepts like habit, compounding, goal, system, or money blend in "
+            "naturally whenever that sounds more authentic. Use native script for "
+            f"{profile['label']} words so TTS pronunciation sounds great."
         )
 
     if style == "author":
@@ -244,16 +303,24 @@ def generate_barge_in_reply(
     content: str,
     interrupted_line: str,
     user_question: str,
-    language: str = "hinglish",
+    language: str = "en-IN",
+    script_code: str = "Latn",
 ) -> str:
-    """Answer a listener who interrupted the audio show mid-sentence."""
+    """Answer a listener who interrupted the audio show mid-sentence, mirroring their exact vibe."""
     client = get_client()
     profile = _get_profile(language)
-    lang_hint = (
-        "Reply in friendly natural Hinglish (Roman script)."
-        if language == "hinglish"
-        else f"Reply in natural spoken {profile['label']}."
-    )
+    if language == "hinglish":
+        lang_hint = "Reply in friendly natural Hinglish (Roman script)."
+    elif script_code == "Latn" and language != "en-IN":
+        lang_hint = (
+            f"The listener used code-mixed {profile['label']}+English in Roman script. "
+            f"Mirror that exact natural {profile['label']}-English code-mixed style in Roman script!"
+        )
+    else:
+        lang_hint = (
+            f"Mirror the listener's exact language and natural code-mixing style "
+            f"(detected: {profile['label']}). Keep everyday English terms natural if they mixed them in."
+        )
 
     resp = client.chat.completions(
         model="sarvam-105b-conversations",
@@ -265,6 +332,7 @@ def generate_barge_in_reply(
                     f"The listener just interrupted mid-sentence during '{book_title} — {chapter_title}'! "
                     "Acknowledge their interruption warmly in 2-3 words, answer directly using a vivid "
                     "everyday example, and end with a tiny transition back to the show. "
+                    "Never comment on or police the listener's language—just mirror it seamlessly. "
                     f"Keep the total reply under 55 words. {lang_hint}"
                 ),
             },
@@ -297,7 +365,7 @@ def translate_colloquial(
     mode = profile.get("translate_mode", "modern-colloquial")
 
     resp = client.text.translate(
-        input=text[:1900],
+        input=text[:1000],
         source_language_code=source_language,
         target_language_code=target_code,
         mode=mode,
@@ -369,7 +437,8 @@ def evaluate_recall_with_prism(
     core_concepts: List[str],
     feynman_prompt: str,
     user_explanation: str,
-    language: str = "hinglish",
+    language: str = "en-IN",
+    script_code: str = "Latn",
 ) -> Dict[str, Any]:
     """Grade the user's spoken teach-back using Sarvam Prism (one forward pass!)
     and pair it with warm, actionable coaching feedback from Sarvam 105B.
@@ -424,13 +493,20 @@ def evaluate_recall_with_prism(
     score_100 = max(10, min(100, round((raw_score / 3.0) * 100)))
     used_example = float(getattr(example_ans, "noul", 0.0)) >= 0.5
 
-    # Warm coaching reply grounded in Prism's exact verdict.
+    # Warm coaching reply grounded in Prism's exact verdict, mirroring the reader's style.
     profile = _get_profile(language)
-    lang_hint = (
-        "Respond in encouraging, sharp Hinglish (Roman script)."
-        if language == "hinglish"
-        else f"Respond in encouraging, sharp {profile['label']}."
-    )
+    if language == "hinglish":
+        lang_hint = "Respond in encouraging, sharp Hinglish (Roman script)."
+    elif script_code == "Latn" and language != "en-IN":
+        lang_hint = (
+            f"The reader used code-mixed {profile['label']}+English in Roman script. "
+            f"Mirror that exact warm {profile['label']}-English style in Roman script!"
+        )
+    else:
+        lang_hint = (
+            f"Mirror the reader's exact language and natural code-mixing style "
+            f"(detected: {profile['label']}). Keep everyday English terms natural if they used them."
+        )
     coach_resp = client.chat.completions(
         model="sarvam-105b-conversations",
         messages=[
@@ -440,6 +516,7 @@ def evaluate_recall_with_prism(
                     "You are Kitaabie's warm Feynman recall coach. Give crisp spoken feedback "
                     "under 55 words: (1) praise what they got right, (2) point out the exact "
                     "concept/nuance they missed (if any), and (3) give one tiny memorable hook. "
+                    "Never comment on their language choice—just mirror it seamlessly. "
                     f"{lang_hint}"
                 ),
             },

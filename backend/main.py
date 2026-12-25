@@ -214,7 +214,7 @@ def generate_show(req: ShowGenerateRequest) -> dict:
 async def interrupt_show(
     book_id: str = Form(...),
     chapter_id: str = Form(...),
-    language: str = Form(default="hinglish"),
+    language: str = Form(default="auto"),
     interrupted_line: str = Form(default=""),
     question_text: str = Form(default=""),
     audio: Optional[UploadFile] = File(default=None),
@@ -225,12 +225,12 @@ async def interrupt_show(
             raise HTTPException(status_code=404, detail="Chapter not found.")
 
         transcript = question_text.strip()
-        detected_lang = language
+        audio_detected_lang: Optional[str] = None
         if audio is not None and audio.filename:
             raw_audio = await audio.read()
             if raw_audio:
                 keyterms = [book["title"], book["author"], chapter["title"]]
-                transcript, detected_lang = sarvam.transcribe_voice(
+                transcript, audio_detected_lang = sarvam.transcribe_voice(
                     audio_bytes=raw_audio,
                     filename=audio.filename,
                     content_type=audio.content_type or "audio/webm",
@@ -242,21 +242,31 @@ async def interrupt_show(
                 status_code=400, detail="Couldn't hear a question — try again!"
             )
 
+        mirror_lang, script_code = sarvam.resolve_mirror_language(
+            requested_language=language,
+            user_text=transcript,
+            audio_detected_lang=audio_detected_lang,
+            fallback=book.get("language", "en-IN"),
+        )
+
         reply_text = sarvam.generate_barge_in_reply(
             book_title=book["title"],
             chapter_title=chapter["title"],
             content=chapter["content"],
             interrupted_line=interrupted_line,
             user_question=transcript,
-            language=language,
+            language=mirror_lang,
+            script_code=script_code,
         )
         reply_audio_b64 = sarvam.synthesize_speech_b64(
-            text=reply_text, language=language, role="host_a"
+            text=reply_text, language=mirror_lang, role="host_a"
         )
-        profile = LANGUAGE_PROFILES.get(language, LANGUAGE_PROFILES["hinglish"])
+        profile = LANGUAGE_PROFILES.get(mirror_lang, LANGUAGE_PROFILES["en-IN"])
         return {
             "question_transcript": transcript,
-            "detected_language": detected_lang,
+            "detected_language": audio_detected_lang or mirror_lang,
+            "mirrored_language": mirror_lang,
+            "script_code": script_code,
             "speaker": profile["host_a_name"],
             "reply_text": reply_text,
             "reply_audio_b64": reply_audio_b64,
@@ -277,7 +287,7 @@ async def interrupt_show(
 async def evaluate_recall(
     book_id: str = Form(...),
     chapter_id: str = Form(...),
-    language: str = Form(default="hinglish"),
+    language: str = Form(default="auto"),
     explanation_text: str = Form(default=""),
     audio: Optional[UploadFile] = File(default=None),
 ) -> dict:
@@ -287,11 +297,12 @@ async def evaluate_recall(
             raise HTTPException(status_code=404, detail="Chapter not found.")
 
         transcript = explanation_text.strip()
+        audio_detected_lang: Optional[str] = None
         if audio is not None and audio.filename:
             raw_audio = await audio.read()
             if raw_audio:
                 keyterms = [book["title"], chapter["title"]]
-                transcript, _ = sarvam.transcribe_voice(
+                transcript, audio_detected_lang = sarvam.transcribe_voice(
                     audio_bytes=raw_audio,
                     filename=audio.filename,
                     content_type=audio.content_type or "audio/webm",
@@ -303,15 +314,23 @@ async def evaluate_recall(
                 status_code=400, detail="Speak or type your explanation first."
             )
 
+        mirror_lang, script_code = sarvam.resolve_mirror_language(
+            requested_language=language,
+            user_text=transcript,
+            audio_detected_lang=audio_detected_lang,
+            fallback=book.get("language", "en-IN"),
+        )
+
         evaluation = sarvam.evaluate_recall_with_prism(
             chapter_title=chapter["title"],
             core_concepts=chapter.get("core_concepts", []),
             feynman_prompt=chapter.get("feynman_prompt", ""),
             user_explanation=transcript,
-            language=language,
+            language=mirror_lang,
+            script_code=script_code,
         )
         feedback_audio_b64 = sarvam.synthesize_speech_b64(
-            text=evaluation["feedback"], language=language, role="coach"
+            text=evaluation["feedback"], language=mirror_lang, role="coach"
         )
         saved = store.record_recall_result(
             book_id=book_id,
@@ -325,6 +344,8 @@ async def evaluate_recall(
 
         return {
             "transcript": transcript,
+            "mirrored_language": mirror_lang,
+            "script_code": script_code,
             "verdict": evaluation["verdict"],
             "score": evaluation["score"],
             "confidence": evaluation["confidence"],
