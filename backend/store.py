@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
-from .config import DATA_DIR, DB_PATH, SM2_INTERVALS
+from .config import BOOKMARKS_DIR, DATA_DIR, DB_PATH, SM2_INTERVALS
 
 
 def _now_iso() -> str:
@@ -283,10 +283,43 @@ def list_books_summary() -> Dict[str, Any]:
         books_out.append(book_copy)
 
     due_queue.sort(key=lambda item: item["retention"])
+
+    # Compute Today's 2 Pages ritual (1 fading/due page + 1 fresh/new page to keep reading).
+    today_iso = datetime.now(timezone.utc).date().isoformat()
+    reviewed_today = sum(
+        1
+        for r in store.get("recall_history", [])
+        if str(r.get("created_at", "")).startswith(today_iso)
+    )
+    restore_pick = due_queue[0] if due_queue else None
+    fresh_candidates: List[Dict[str, Any]] = []
+    for book in books_out:
+        for ch in book.get("chapters", []):
+            if not restore_pick or ch["id"] != restore_pick["chapter_id"]:
+                fresh_candidates.append(
+                    {
+                        "book_id": book["id"],
+                        "book_title": book["title"],
+                        "cover_color": book["cover_color"],
+                        "chapter_id": ch["id"],
+                        "chapter_number": ch["number"],
+                        "chapter_title": ch["title"],
+                        "retention": ch.get("retention", 50),
+                        "status": ch["status"],
+                    }
+                )
+    read_pick = fresh_candidates[0] if fresh_candidates else None
+
     return {
         "profile": store["profile"],
         "books": books_out,
         "due_queue": due_queue,
+        "today_ritual": {
+            "restore_page": restore_pick,
+            "read_page": read_pick,
+            "reviewed_today": reviewed_today,
+            "wax_seal_earned": reviewed_today >= 1,
+        },
         "recent_recalls": store.get("recall_history", [])[:10],
     }
 
@@ -439,12 +472,55 @@ def add_margin_note(
     return note
 
 
+def save_voice_bookmark(
+    *,
+    book_id: str,
+    chapter_id: str,
+    audio_bytes: bytes,
+    ext: str,
+    transcript: str,
+) -> Optional[str]:
+    """Save the reader's own winning recall clip on disk and attach metadata to the chapter."""
+    if not audio_bytes:
+        return None
+    BOOKMARKS_DIR.mkdir(parents=True, exist_ok=True)
+    safe_ext = ext if ext in (".webm", ".mp3", ".wav", ".m4a", ".ogg") else ".webm"
+    # Remove any previous clip for this chapter with a different extension.
+    for old in BOOKMARKS_DIR.glob(f"{chapter_id}.*"):
+        old.unlink(missing_ok=True)
+    dest = BOOKMARKS_DIR / f"{chapter_id}{safe_ext}"
+    dest.write_bytes(audio_bytes)
+
+    _, chapter, store = get_book_and_chapter(book_id, chapter_id)
+    if chapter is not None:
+        url = f"/api/bookmarks/{chapter_id}"
+        chapter["voice_bookmark"] = {
+            "url": url,
+            "transcript": transcript[:280],
+            "recorded_at": _now_iso(),
+        }
+        save_store(store)
+        return url
+    return None
+
+
+def find_voice_bookmark_path(chapter_id: str) -> Optional[Any]:
+    if not BOOKMARKS_DIR.exists():
+        return None
+    matches = sorted(BOOKMARKS_DIR.glob(f"{chapter_id}.*"))
+    return matches[0] if matches else None
+
+
 def delete_book(book_id: str) -> None:
     store = load_store()
-    before = len(store["books"])
-    store["books"] = [b for b in store["books"] if b["id"] != book_id]
-    if len(store["books"]) == before:
+    target = next((b for b in store["books"] if b["id"] == book_id), None)
+    if target is None:
         raise KeyError(f"Book '{book_id}' not found")
+    for ch in target.get("chapters", []):
+        bm = find_voice_bookmark_path(ch["id"])
+        if bm is not None:
+            bm.unlink(missing_ok=True)
+    store["books"] = [b for b in store["books"] if b["id"] != book_id]
     store["recall_history"] = [
         r for r in store.get("recall_history", []) if r.get("book_id") != book_id
     ]
@@ -453,7 +529,13 @@ def delete_book(book_id: str) -> None:
 
 def clear_sample_books() -> int:
     store = load_store()
-    sample_ids = {b["id"] for b in store["books"] if b.get("is_sample")}
+    sample_books = [b for b in store["books"] if b.get("is_sample")]
+    sample_ids = {b["id"] for b in sample_books}
+    for b in sample_books:
+        for ch in b.get("chapters", []):
+            bm = find_voice_bookmark_path(ch["id"])
+            if bm is not None:
+                bm.unlink(missing_ok=True)
     store["books"] = [b for b in store["books"] if not b.get("is_sample")]
     store["recall_history"] = [
         r for r in store.get("recall_history", []) if r.get("book_id") not in sample_ids

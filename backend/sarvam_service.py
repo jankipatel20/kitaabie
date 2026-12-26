@@ -546,6 +546,133 @@ def evaluate_recall_with_prism(
 
 
 # ---------------------------------------------------------------------------
+# 8. Living Page Helpers — Read Aloud (line-by-line) & Explain Selected Line
+# ---------------------------------------------------------------------------
+
+def split_into_page_lines(text: str) -> List[str]:
+    """Split a book chapter into crisp readable sentences for golden highlight tracking."""
+    cleaned = re.sub(r"\s+", " ", (text or "").strip())
+    if not cleaned:
+        return []
+    parts = re.split(r"(?<=[.!?।])\s+", cleaned)
+    lines: List[str] = []
+    for part in parts:
+        chunk = part.strip()
+        if chunk:
+            lines.append(chunk)
+    return lines
+
+
+def generate_read_aloud_segments(
+    *,
+    content: str,
+    language: str = "en-IN",
+    source_language: str = "en-IN",
+    include_audio: bool = True,
+) -> List[Dict[str, Any]]:
+    """Narrate the actual book page sentence-by-sentence with Bulbul v4 Flash.
+
+    If the user chooses a different language than the book's original language,
+    Mayura colloquially adapts each sentence first so it reads naturally aloud.
+    """
+    raw_lines = split_into_page_lines(content)[:12]
+    segments: List[Dict[str, Any]] = []
+    needs_translate = (
+        language != source_language
+        and language in LANGUAGE_PROFILES
+        and not (language == "en-IN" and source_language == "en-IN")
+    )
+
+    for idx, original_line in enumerate(raw_lines):
+        spoken_line = original_line
+        if needs_translate:
+            try:
+                spoken_line = translate_colloquial(
+                    text=original_line,
+                    target_language=language,
+                    source_language="auto",
+                )
+            except Exception:
+                spoken_line = original_line
+
+        audio_b64 = None
+        if include_audio:
+            audio_b64 = synthesize_speech_b64(
+                text=spoken_line, language=language, role="host_a"
+            )
+        segments.append(
+            {
+                "index": idx,
+                "original_text": original_line,
+                "spoken_text": spoken_line,
+                "audio_b64": audio_b64,
+            }
+        )
+    return segments
+
+
+def explain_selected_line(
+    *,
+    book_title: str,
+    chapter_title: str,
+    selected_line: str,
+    chapter_content: str,
+    language: str = "auto",
+) -> Dict[str, Any]:
+    """Explain a single confusing sentence right in the page margin (zero toggle)."""
+    mirror_lang, script_code = resolve_mirror_language(
+        requested_language=language,
+        user_text=selected_line,
+        fallback="en-IN",
+    )
+    profile = _get_profile(mirror_lang)
+    client = get_client()
+
+    if mirror_lang == "hinglish":
+        lang_hint = "Write in warm, super-clear Hinglish (Roman script)."
+    elif script_code == "Latn" and mirror_lang != "en-IN":
+        lang_hint = (
+            f"Write in warm everyday {profile['label']}+English code-mixed Roman script."
+        )
+    else:
+        lang_hint = (
+            f"Write in warm everyday spoken {profile['label']} "
+            "(mix common English terms naturally when clearer)."
+        )
+
+    resp = client.chat.completions(
+        model="sarvam-105b-conversations",
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    f"You are a thoughtful reading companion sitting beside someone reading "
+                    f"'{book_title} — {chapter_title}'. Explain the highlighted sentence in "
+                    "plain, vivid words with ONE tiny relatable example. Keep it under 40 words "
+                    f"so it fits comfortably like a neat pencil margin note. {lang_hint}"
+                ),
+            },
+            {
+                "role": "user",
+                "content": (
+                    f"Highlighted line: \"{selected_line}\"\n"
+                    f"Surrounding page context: {chapter_content[:1500]}"
+                ),
+            },
+        ],
+        temperature=0.6,
+        max_tokens=160,
+    )
+    explanation = (resp.choices[0].message.content or "").strip()
+    return {
+        "selected_line": selected_line,
+        "explanation": explanation,
+        "mirrored_language": mirror_lang,
+        "script_code": script_code,
+    }
+
+
+# ---------------------------------------------------------------------------
 # 7. Dictate — Cleanly formatted voice margin notes
 # ---------------------------------------------------------------------------
 

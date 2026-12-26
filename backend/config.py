@@ -12,6 +12,7 @@ from typing import Dict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
+BOOKMARKS_DIR = DATA_DIR / "voice_bookmarks"
 DB_PATH = DATA_DIR / "kitaabie_store.json"
 ENV_PATH = PROJECT_ROOT / ".env"
 

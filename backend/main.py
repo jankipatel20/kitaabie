@@ -6,15 +6,18 @@ Run locally from the project root with:
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import List, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import sarvam_service as sarvam
 from . import store
-from .config import LANGUAGE_PROFILES, has_sarvam_api_key
+from .config import LANGUAGE_PROFILES, PROJECT_ROOT, has_sarvam_api_key
 
 app = FastAPI(title="Kitaabie API", version="1.0.0")
 
@@ -50,6 +53,20 @@ class TextNoteRequest(BaseModel):
     book_id: str
     text: str
     page: str = ""
+
+
+class ReadAloudRequest(BaseModel):
+    book_id: str
+    chapter_id: str
+    language: str = "en-IN"
+    include_audio: bool = True
+
+
+class ExplainLineRequest(BaseModel):
+    book_id: str
+    chapter_id: str
+    selected_line: str
+    language: str = "auto"
 
 
 # ---------------------------------------------------------------------------
@@ -297,9 +314,12 @@ async def evaluate_recall(
             raise HTTPException(status_code=404, detail="Chapter not found.")
 
         transcript = explanation_text.strip()
+        raw_audio = b""
+        audio_ext = ".webm"
         audio_detected_lang: Optional[str] = None
         if audio is not None and audio.filename:
             raw_audio = await audio.read()
+            audio_ext = Path(audio.filename).suffix.lower() or ".webm"
             if raw_audio:
                 keyterms = [book["title"], chapter["title"]]
                 transcript, audio_detected_lang = sarvam.transcribe_voice(
@@ -342,6 +362,17 @@ async def evaluate_recall(
             feedback=evaluation["feedback"],
         )
 
+        # Save the reader's own winning clip as a Voice Bookmark on this chapter!
+        voice_bookmark_url = None
+        if raw_audio and evaluation["verdict"] in ("nailed_it", "partial"):
+            voice_bookmark_url = store.save_voice_bookmark(
+                book_id=book_id,
+                chapter_id=chapter_id,
+                audio_bytes=raw_audio,
+                ext=audio_ext,
+                transcript=transcript,
+            )
+
         return {
             "transcript": transcript,
             "mirrored_language": mirror_lang,
@@ -356,6 +387,7 @@ async def evaluate_recall(
             "next_review_days": saved["next_review_days"],
             "chapter": saved["chapter"],
             "book_retention": saved["book_retention"],
+            "voice_bookmark_url": voice_bookmark_url,
         }
     except HTTPException:
         raise
@@ -418,3 +450,71 @@ def translate_text(req: TranslateRequest) -> dict:
         return {"translated_text": translated, "target_language": req.target_language}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Translation failed: {exc}")
+
+
+# ---------------------------------------------------------------------------
+# Living Page: Read Aloud, Explain Selected Line, & Voice Bookmarks
+# ---------------------------------------------------------------------------
+
+@app.post("/api/show/read-aloud")
+def read_aloud_page(req: ReadAloudRequest) -> dict:
+    try:
+        book, chapter, _ = store.get_book_and_chapter(req.book_id, req.chapter_id)
+        if chapter is None:
+            raise HTTPException(status_code=404, detail="Chapter not found.")
+        segments = sarvam.generate_read_aloud_segments(
+            content=chapter["content"],
+            language=req.language,
+            source_language=book.get("language", "en-IN"),
+            include_audio=req.include_audio,
+        )
+        return {
+            "book_id": book["id"],
+            "chapter_id": chapter["id"],
+            "chapter_title": chapter["title"],
+            "language": req.language,
+            "segments": segments,
+        }
+    except HTTPException:
+        raise
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Read aloud failed: {exc}")
+
+
+@app.post("/api/page/explain")
+def explain_page_line(req: ExplainLineRequest) -> dict:
+    try:
+        book, chapter, _ = store.get_book_and_chapter(req.book_id, req.chapter_id)
+        if chapter is None:
+            raise HTTPException(status_code=404, detail="Chapter not found.")
+        if not req.selected_line.strip():
+            raise HTTPException(status_code=400, detail="Select a sentence first.")
+        return sarvam.explain_selected_line(
+            book_title=book["title"],
+            chapter_title=chapter["title"],
+            selected_line=req.selected_line.strip(),
+            chapter_content=chapter["content"],
+            language=req.language,
+        )
+    except HTTPException:
+        raise
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Explain failed: {exc}")
+
+
+@app.get("/api/bookmarks/{chapter_id}")
+def get_voice_bookmark(chapter_id: str):
+    path = store.find_voice_bookmark_path(chapter_id)
+    if path is None or not path.exists():
+        raise HTTPException(status_code=404, detail="No voice bookmark saved yet.")
+    return FileResponse(path)
+
+
+# Serve Kitaabie's responsive open-book web UI from /web when present.
+WEB_DIR = PROJECT_ROOT / "web"
+if WEB_DIR.exists():
+    app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
