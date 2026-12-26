@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en" data-theme="day">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#3668F7" id="meta-theme-color" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Kitaabie" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <title>kitaabie — your living bookshelf</title>
+  </head>
+  <body>
+    <!-- Split Pixel World: Cobalt Sky above + Butter-Yellow Meadow below -->
+    <div class="world-layer" aria-hidden="true">
+      <div class="sky-half">
+        <div class="pixel-cloud cloud-a"></div>
+        <div class="pixel-cloud cloud-b"></div>
+        <div class="pixel-cloud cloud-c"></div>
+        <div class="pixel-moon"></div>
+        <div class="pixel-stars"></div>
+        <span class="sparkle sp-1"></span>
+        <span class="sparkle sp-2"></span>
+        <span class="sparkle sp-3"></span>
+      </div>
+
+      <div class="meadow-half">
+        <!-- Scalloped pixel horizon grass border -->
+        <div class="pixel-horizon"></div>
+
+        <!-- Tiny fluttering pixel butterfly (day) / glowing fireflies (night) -->
+        <svg class="px-art px-butterfly" viewBox="0 0 11 9" shape-rendering="crispEdges">
+          <rect x="1" y="1" width="3" height="3" fill="#FF7EA5"/>
+          <rect x="0" y="2" width="1" height="2" fill="#FF7EA5"/>
+          <rect x="2" y="4" width="2" height="2" fill="#FFAE6B"/>
+          <rect x="7" y="1" width="3" height="3" fill="#FF7EA5"/>
+          <rect x="10" y="2" width="1" height="2" fill="#FF7EA5"/>
+          <rect x="7" y="4" width="2" height="2" fill="#FFAE6B"/>
+          <rect x="5" y="1" width="1" height="6" fill="#2E221B"/>
+          <rect x="4" y="0" width="1" height="1" fill="#2E221B"/>
+          <rect x="6" y="0" width="1" height="1" fill="#2E221B"/>
+        </svg>
+
+        <!-- Cute pixel bee -->
+        <svg class="px-art px-bee" viewBox="0 0 10 8" shape-rendering="crispEdges">
+          <rect x="3" y="0" width="2" height="2" fill="#FFFFFF" opacity="0.88"/>
+          <rect x="5" y="1" width="2" height="1" fill="#FFFFFF" opacity="0.88"/>
+          <rect x="2" y="3" width="6" height="4" fill="#FFD33D"/>
+          <rect x="1" y="4" width="1" height="2" fill="#2E221B"/>
+          <rect x="4" y="3" width="1" height="4" fill="#2E221B"/>
+          <rect x="6" y="3" width="1" height="4" fill="#2E221B"/>
+          <rect x="8" y="4" width="1" height="1" fill="#2E221B"/>
+          <rect x="2" y="4" width="1" height="1" fill="#2E221B"/>
+        </svg>
+
+        <!-- Left flower cluster (white daisy + pink tulip + ladybug) -->
+        <svg class="px-art px-cluster-left" viewBox="0 0 42 22" shape-rendering="crispEdges">
+          <!-- Grass tufts -->
+          <rect x="1" y="18" width="2" height="4" fill="#6BB85A"/>
+          <rect x="3" y="16" width="1" height="6" fill="#529D47"/>
+          <rect x="14" y="17" width="1" height="5" fill="#6BB85A"/>
+          <rect x="15" y="19" width="2" height="3" fill="#529D47"/>
+          <rect x="28" y="18" width="1" height="4" fill="#6BB85A"/>
+          <rect x="37" y="17" width="1" height="5" fill="#529D47"/>
+          <!-- Daisy -->
+          <rect x="8" y="11" width="1" height="11" fill="#4A9642"/>
+          <rect x="7" y="15" width="1" height="2" fill="#6BB85A"/>
+          <rect x="9" y="14" width="2" height="1" fill="#6BB85A"/>
+          <rect x="7" y="7" width="3" height="1" fill="#FFFFFF"/>
+          <rect x="6" y="8" width="5" height="3" fill="#FFFFFF"/>
+          <rect x="7" y="11" width="3" height="1" fill="#FFFFFF"/>
+          <rect x="8" y="9" width="1" height="1" fill="#F5A623"/>
+          <!-- Pink tulip -->
+          <rect x="21" y="12" width="1" height="10" fill="#4A9642"/>
+          <rect x="20" y="16" width="1" height="2" fill="#6BB85A"/>
+          <rect x="19" y="8" width="1" height="4" fill="#F26B8A"/>
+          <rect x="21" y="9" width="1" height="3" fill="#FF8DA7"/>
+          <rect x="23" y="8" width="1" height="4" fill="#F26B8A"/>
+          <rect x="20" y="11" width="3" height="2" fill="#E45376"/>
+          <!-- Cute pixel ladybug -->
+          <rect x="32" y="18" width="4" height="3" fill="#E2463A"/>
+          <rect x="31" y="19" width="1" height="2" fill="#231D1A"/>
+          <rect x="33" y="19" width="1" height="1" fill="#231D1A"/>
+          <rect x="35" y="18" width="1" height="1" fill="#231D1A"/>
+          <rect x="32" y="21" width="4" height="1" fill="#231D1A"/>
+        </svg>
+
+        <!-- Right flower cluster (mushroom + lavender + blue flower + snail) -->
+        <svg class="px-art px-cluster-right" viewBox="0 0 46 22" shape-rendering="crispEdges">
+          <!-- Grass -->
+          <rect x="2" y="18" width="1" height="4" fill="#6BB85A"/>
+          <rect x="12" y="17" width="1" height="5" fill="#529D47"/>
+          <rect x="26" y="18" width="2" height="4" fill="#6BB85A"/>
+          <rect x="42" y="17" width="1" height="5" fill="#529D47"/>
+          <!-- Little toadstool mushroom -->
+          <rect x="6" y="15" width="3" height="7" fill="#FFF7E2"/>
+          <rect x="4" y="12" width="7" height="3" fill="#E95748"/>
+          <rect x="5" y="11" width="5" height="1" fill="#E95748"/>
+          <rect x="5" y="13" width="1" height="1" fill="#FFFFFF"/>
+          <rect x="8" y="12" width="1" height="1" fill="#FFFFFF"/>
+          <!-- Lavender sprig -->
+          <rect x="19" y="11" width="1" height="11" fill="#4A9642"/>
+          <rect x="18" y="7" width="3" height="2" fill="#9D7BF2"/>
+          <rect x="17" y="9" width="5" height="2" fill="#B598FF"/>
+          <rect x="18" y="11" width="3" height="1" fill="#9D7BF2"/>
+          <!-- Tiny cornflower -->
+          <rect x="31" y="13" width="1" height="9" fill="#4A9642"/>
+          <rect x="29" y="10" width="5" height="3" fill="#4C82F7"/>
+          <rect x="30" y="9" width="3" height="1" fill="#4C82F7"/>
+          <rect x="31" y="11" width="1" height="1" fill="#FFF4B0"/>
+          <!-- Tiny pixel snail -->
+          <rect x="36" y="19" width="5" height="2" fill="#C9A882"/>
+          <rect x="37" y="17" width="3" height="2" fill="#D98A4E"/>
+          <rect x="38" y="18" width="1" height="1" fill="#9A5B2C"/>
+          <rect x="41" y="18" width="1" height="3" fill="#C9A882"/>
+          <rect x="41" y="17" width="1" height="1" fill="#2E221B"/>
+        </svg>
+
+        <!-- Soft night fireflies (shown only in Night mode) -->
+        <span class="firefly ff-1"></span>
+        <span class="firefly ff-2"></span>
+        <span class="firefly ff-3"></span>
+        <span class="firefly ff-4"></span>
+      </div>
+    </div>
+
+    <main class="stage">
+      <!-- Minimal Corner Chrome -->
+      <header class="corner-top">
+        <a href="/" class="wordmark" aria-label="kitaabie home">kitaabie</a>
+
+        <div class="corner-right">
+          <button
+            type="button"
+            class="corner-icon-btn"
+            id="due-toggle"
+            aria-label="Pages needing recall"
+            title="Pages fading right now"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+            </svg>
+            <span class="icon-count" id="due-count">0</span>
+          </button>
+
+          <button
+            type="button"
+            class="corner-icon-btn"
+            id="theme-toggle"
+            aria-label="Switch between day sky and night sky"
+            title="Day / Night sky"
+          >
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            class="add-trigger"
+            id="open-add-modal"
+            aria-label="Add a book to your shelf"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span>add</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Centered Hero: Live Local Device Time + Standing Book Stack -->
+      <section class="shelf-hero" aria-label="Your Bookshelf">
+        <div class="hero-caption">
+          <div class="clock-display" id="clock-display">--:--</div>
+          <p class="hero-whisper" id="shelf-summary">your shelf is loading</p>
+        </div>
+
+        <!-- Subtle floating book peek chip -->
+        <div class="peek-slot">
+          <div class="book-peek" id="book-peek" aria-live="polite">
+            <span class="peek-dot" id="peek-dot"></span>
+            <div class="peek-copy">
+              <strong id="peek-title">hover any spine</strong>
+              <span id="peek-meta">tap to open</span>
+            </div>
+            <button
+              type="button"
+              class="peek-remove"
+              id="peek-remove"
+              hidden
+              aria-label="Remove book"
+              title="Remove from shelf"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                <path d="M10 11v6M14 11v6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- The Living Book Stack resting right along the sky/meadow horizon -->
+        <div class="shelf-stage" id="shelf-stage">
+          <!-- Populated dynamically from /api/library -->
+        </div>
+
+        <!-- Quiet Inline Ritual Links resting on the butter-yellow meadow -->
+        <div class="ritual-whisper" id="ritual-whisper">
+          <!-- Populated dynamically from today_ritual -->
+        </div>
+      </section>
+
+      <!-- Minimal Bottom Corners (dark ink on butter-yellow meadow!) -->
+      <footer class="corner-bottom">
+        <div class="bottom-left">
+          <span class="tiny-stat" id="streak-text">0d streak</span>
+          <span class="tiny-sep">/</span>
+          <span class="tiny-stat" id="lang-count">12 languages</span>
+        </div>
+
+        <div class="bottom-right">
+          <button
+            type="button"
+            class="corner-text-btn"
+            id="clear-samples-btn"
+            hidden
+          >
+            clear samples
+          </button>
+
+          <span class="wax-pip" id="wax-pip" title="Today's reading seal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="8" />
+              <path class="wax-check" d="M8.5 12.2l2.3 2.3 4.7-4.8" />
+            </svg>
+          </span>
+        </div>
+      </footer>
+    </main>
+
+    <!-- Due / Fading Popover -->
+    <aside class="due-popover" id="due-popover" aria-label="Fading pages" hidden>
+      <div class="due-head">
+        <span>fading right now</span>
+        <button type="button" class="due-close" id="due-close" aria-label="Close list">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="due-list" id="due-list"></div>
+    </aside>
+
+    <!-- Add Book Modal -->
+    <div
+      class="modal-backdrop"
+      id="add-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-modal-title"
+    >
+      <div class="modal-sheet">
+        <div class="modal-head">
+          <h2 class="modal-title" id="add-modal-title">add to the stack</h2>
+          <button
+            type="button"
+            class="modal-close"
+            id="close-add-modal"
+            aria-label="Close dialog"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="tab-row" role="tablist">
+          <button
+            type="button"
+            class="tab-btn active"
+            id="tab-scan"
+            role="tab"
+            aria-selected="true"
+          >
+            scan page / pdf
+          </button>
+          <button
+            type="button"
+            class="tab-btn"
+            id="tab-paste"
+            role="tab"
+            aria-selected="false"
+          >
+            paste excerpt
+          </button>
+        </div>
+
+        <form id="ingest-form">
+          <div id="pane-scan">
+            <label class="dropzone" for="book-file">
+              <svg class="drop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+              <strong id="file-label">snap a book page or pick a pdf</strong>
+              <small>sarvam document ai · english &amp; indic scripts</small>
+              <input
+                id="book-file"
+                name="file"
+                type="file"
+                accept="image/*,application/pdf"
+                class="sr-only"
+              />
+            </label>
+          </div>
+
+          <div id="pane-paste" hidden>
+            <div class="field">
+              <label for="book-raw-text">chapter or page text</label>
+              <textarea
+                id="book-raw-text"
+                placeholder="paste a passage from the book you’re reading..."
+              ></textarea>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="book-title">title <span>(optional)</span></label>
+              <input id="book-title" type="text" placeholder="deep work" />
+            </div>
+            <div class="field">
+              <label for="book-author">author <span>(optional)</span></label>
+              <input id="book-author" type="text" placeholder="cal newport" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="book-language">language</label>
+            <select id="book-language"></select>
+          </div>
+
+          <button type="submit" class="modal-submit" id="ingest-submit">
+            place book on shelf
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

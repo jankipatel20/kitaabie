@@ -1,0 +1,10 @@
+{
+  "name": "Kitaabie — Read More, Remember It",
+  "short_name": "Kitaabie",
+  "description": "A living open book powered by Sarvam AI. Read, listen, talk back in any Indian language, and keep what you read.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#3264F4",
+  "theme_color": "#3264F4",
+  "orientation": "portrait-primary"
+}

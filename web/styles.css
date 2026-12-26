@@ -1,0 +1,1192 @@
+/* ==========================================================================
+   Kitaabie — Split Pixel Sky & Butter-Yellow Meadow Bookshelf
+   Sleek literary serif spines (Instrument Serif) + airy DM Sans UI.
+   Mobile-first, 3D tip-forward hover, zero SaaS cards, zero emojis.
+   ========================================================================== */
+
+:root {
+  --font-display: "Instrument Serif", Georgia, serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+
+  /* Day: Bright Cobalt Pixel Sky above + Dreamy Butter-Yellow Meadow below */
+  --sky-top: #3466f5;
+  --sky-bottom: #648eff;
+  --meadow-top: #fff2b2;
+  --meadow-bottom: #ffe685;
+  --horizon-grass: #7ec868;
+  --cloud-color: #ffffff;
+  --cloud-shade: rgba(215, 229, 255, 0.92);
+
+  --sky-ink: #ffffff;
+  --sky-ink-soft: rgba(255, 255, 255, 0.84);
+  --sky-surface: rgba(255, 255, 255, 0.18);
+  --sky-border: rgba(255, 255, 255, 0.28);
+
+  /* Crisp espresso ink for high contrast on the butter-yellow meadow! */
+  --meadow-ink: #2b2318;
+  --meadow-ink-soft: rgba(43, 35, 24, 0.72);
+  --meadow-pill-bg: rgba(255, 253, 245, 0.78);
+  --meadow-pill-border: rgba(43, 35, 24, 0.14);
+
+  --ledge-top: #26325b;
+  --ledge-face: #172042;
+  --ledge-shadow: rgba(28, 30, 20, 0.24);
+
+  --modal-bg: #fcfaf6;
+  --modal-ink: #171821;
+  --modal-muted: #666a7a;
+  --modal-line: rgba(23, 24, 33, 0.12);
+  --modal-input: #f2efe8;
+  --modal-accent: #315fe8;
+  --wax-sealed: #d94136;
+}
+
+/* Night: Starry indigo pixel sky above + warm lantern-lit olive-gold meadow */
+[data-theme="night"] {
+  --sky-top: #0f142b;
+  --sky-bottom: #1e2854;
+  --meadow-top: #232117;
+  --meadow-bottom: #18160f;
+  --horizon-grass: #36503a;
+  --cloud-color: rgba(130, 150, 215, 0.18);
+  --cloud-shade: rgba(75, 92, 150, 0.14);
+
+  --sky-ink: #f6f1e6;
+  --sky-ink-soft: rgba(246, 241, 230, 0.72);
+  --sky-surface: rgba(255, 255, 255, 0.1);
+  --sky-border: rgba(255, 255, 255, 0.18);
+
+  --meadow-ink: #f2e8cf;
+  --meadow-ink-soft: rgba(242, 232, 207, 0.68);
+  --meadow-pill-bg: rgba(255, 240, 195, 0.1);
+  --meadow-pill-border: rgba(242, 232, 207, 0.18);
+
+  --ledge-top: #0c1022;
+  --ledge-face: #050712;
+  --ledge-shadow: rgba(0, 0, 0, 0.55);
+
+  --modal-bg: #181c30;
+  --modal-ink: #f4f1ea;
+  --modal-muted: #9da4be;
+  --modal-line: rgba(244, 241, 234, 0.14);
+  --modal-input: #222742;
+  --modal-accent: #7aa0ff;
+  --wax-sealed: #ff776b;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  font-family: var(--font-sans);
+  color: var(--sky-ink);
+  background: var(--sky-top);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select,
+a {
+  font-family: inherit;
+  color: inherit;
+  touch-action: manipulation;
+}
+
+button {
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+a {
+  text-decoration: none;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+/* --------------------------------------------------------------------------
+   Split Pixel World: Cobalt Sky + Butter-Yellow Meadow
+   -------------------------------------------------------------------------- */
+.world-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sky-half {
+  position: relative;
+  flex: 0 0 64%;
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 100%);
+  transition: background 0.45s ease;
+}
+
+.meadow-half {
+  position: relative;
+  flex: 1 1 36%;
+  background: linear-gradient(180deg, var(--meadow-top) 0%, var(--meadow-bottom) 100%);
+  transition: background 0.45s ease;
+}
+
+/* Crisp repeating pixel-grass edge along the sky/meadow seam */
+.pixel-horizon {
+  position: absolute;
+  top: -8px;
+  left: 0;
+  right: 0;
+  height: 12px;
+  background-image:
+    linear-gradient(to right, var(--horizon-grass) 0 12px, transparent 12px 24px),
+    linear-gradient(to right, var(--horizon-grass) 0 24px, transparent 24px 36px);
+  background-size: 24px 6px, 36px 6px;
+  background-position: 0 0, 6px 6px;
+  background-repeat: repeat-x;
+  opacity: 0.72;
+}
+
+/* Pixel Clouds */
+.pixel-cloud {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: var(--cloud-color);
+  transition: background-color 0.45s ease;
+}
+
+.cloud-a {
+  top: 22%;
+  left: 16%;
+  box-shadow:
+    14px 0 0 0.5px var(--cloud-color),
+    28px 0 0 0.5px var(--cloud-color),
+    42px 0 0 0.5px var(--cloud-color),
+    14px -14px 0 0.5px var(--cloud-color),
+    28px -14px 0 0.5px var(--cloud-color),
+    -14px 14px 0 0.5px var(--cloud-color),
+    0 14px 0 0.5px var(--cloud-color),
+    14px 14px 0 0.5px var(--cloud-color),
+    28px 14px 0 0.5px var(--cloud-color),
+    42px 14px 0 0.5px var(--cloud-color),
+    56px 14px 0 0.5px var(--cloud-color);
+  animation: drift-slow 44s linear infinite;
+}
+
+.cloud-b {
+  top: 40%;
+  right: 5%;
+  box-shadow:
+    14px 0 0 0.5px var(--cloud-color),
+    28px 0 0 0.5px var(--cloud-color),
+    42px 0 0 0.5px var(--cloud-color),
+    56px 0 0 0.5px var(--cloud-color),
+    14px -14px 0 0.5px var(--cloud-color),
+    28px -14px 0 0.5px var(--cloud-color),
+    42px -14px 0 0.5px var(--cloud-color),
+    -14px 14px 0 0.5px var(--cloud-color),
+    0 14px 0 0.5px var(--cloud-color),
+    14px 14px 0 0.5px var(--cloud-color),
+    28px 14px 0 0.5px var(--cloud-color),
+    42px 14px 0 0.5px var(--cloud-color),
+    56px 14px 0 0.5px var(--cloud-color),
+    70px 14px 0 0.5px var(--cloud-color),
+    -14px 28px 0 0.5px var(--cloud-shade),
+    0 28px 0 0.5px var(--cloud-shade),
+    14px 28px 0 0.5px var(--cloud-shade),
+    28px 28px 0 0.5px var(--cloud-shade),
+    42px 28px 0 0.5px var(--cloud-shade),
+    56px 28px 0 0.5px var(--cloud-shade);
+  animation: drift-rev 56s ease-in-out infinite alternate;
+}
+
+.cloud-c {
+  top: 14%;
+  right: 22%;
+  opacity: 0.94;
+  box-shadow:
+    14px 0 0 0.5px var(--cloud-color),
+    28px 0 0 0.5px var(--cloud-color),
+    14px -14px 0 0.5px var(--cloud-color),
+    -14px 14px 0 0.5px var(--cloud-color),
+    0 14px 0 0.5px var(--cloud-color),
+    14px 14px 0 0.5px var(--cloud-color),
+    28px 14px 0 0.5px var(--cloud-color);
+}
+
+/* Pixel Moon (Night only) */
+.pixel-moon {
+  position: absolute;
+  top: 16%;
+  left: 11%;
+  width: 10px;
+  height: 10px;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  box-shadow:
+    10px 0 0 #fff1b8,
+    20px 0 0 #fff1b8,
+    30px 0 0 #fff1b8,
+    0 10px 0 #fff1b8,
+    10px 10px 0 #ffe68e,
+    0 20px 0 #fff1b8,
+    10px 20px 0 #ffe68e,
+    0 30px 0 #fff1b8,
+    10px 30px 0 #fff1b8,
+    10px 40px 0 #fff1b8,
+    20px 40px 0 #fff1b8,
+    30px 40px 0 #fff1b8;
+}
+
+[data-theme="night"] .pixel-moon {
+  opacity: 0.95;
+}
+
+.pixel-stars {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  /* Organic scattered stars using prime-offset layers (never a uniform grid!) */
+  background-image:
+    radial-gradient(1.5px 1.5px at 7% 14%, #ffffff 95%, transparent),
+    radial-gradient(1.5px 1.5px at 23% 38%, #ffe7a3 95%, transparent),
+    radial-gradient(2px 2px at 31% 19%, #ffffff 95%, transparent),
+    radial-gradient(1.5px 1.5px at 42% 62%, #d8e5ff 95%, transparent),
+    radial-gradient(1.5px 1.5px at 56% 11%, #ffffff 95%, transparent),
+    radial-gradient(1.5px 1.5px at 67% 44%, #ffe7a3 95%, transparent),
+    radial-gradient(2px 2px at 74% 25%, #ffffff 95%, transparent),
+    radial-gradient(1.5px 1.5px at 86% 15%, #ffffff 95%, transparent),
+    radial-gradient(1.5px 1.5px at 92% 52%, #d8e5ff 95%, transparent),
+    radial-gradient(1.5px 1.5px at 14% 72%, #ffffff 95%, transparent),
+    radial-gradient(1.5px 1.5px at 48% 31%, #fff6d1 95%, transparent),
+    radial-gradient(1.5px 1.5px at 79% 68%, #ffffff 95%, transparent),
+    radial-gradient(1px 1px at 19% 54%, #ffffff 95%, transparent),
+    radial-gradient(1px 1px at 61% 74%, #d8e5ff 95%, transparent),
+    radial-gradient(1px 1px at 36% 8%, #ffffff 95%, transparent);
+}
+
+[data-theme="night"] .pixel-stars {
+  opacity: 0.6;
+  animation: twinkle 4s ease-in-out infinite alternate;
+}
+
+.sparkle {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: #ffffff;
+  box-shadow:
+    0 -4px 0 rgba(255, 255, 255, 0.9),
+    0 4px 0 rgba(255, 255, 255, 0.9),
+    -4px 0 0 rgba(255, 255, 255, 0.9),
+    4px 0 0 rgba(255, 255, 255, 0.9);
+  animation: twinkle 2.8s ease-in-out infinite alternate;
+}
+
+.sp-1 { top: 34%; left: 30%; }
+.sp-2 { top: 22%; right: 14%; animation-delay: 0.9s; }
+.sp-3 { top: 52%; left: 8%; animation-delay: 1.5s; }
+
+/* Cute Pixel Meadow Art (flowers, ladybug, toadstool, snail, bee, butterfly) */
+.px-art {
+  position: absolute;
+  image-rendering: pixelated;
+  transition: opacity 0.45s ease, filter 0.45s ease;
+}
+
+[data-theme="night"] .px-art {
+  filter: brightness(0.68) saturate(0.8);
+}
+
+.px-cluster-left {
+  left: clamp(12px, 5vw, 84px);
+  bottom: 42px;
+  width: clamp(128px, 20vw, 195px);
+  height: auto;
+}
+
+.px-cluster-right {
+  right: clamp(12px, 5vw, 84px);
+  bottom: 42px;
+  width: clamp(136px, 21vw, 205px);
+  height: auto;
+}
+
+.px-butterfly {
+  left: 18%;
+  top: 22%;
+  width: 34px;
+  height: auto;
+  animation: flutter 6.5s ease-in-out infinite;
+}
+
+.px-bee {
+  right: 20%;
+  top: 28%;
+  width: 28px;
+  height: auto;
+  animation: bob-bee 5s ease-in-out infinite;
+}
+
+[data-theme="night"] .px-butterfly,
+[data-theme="night"] .px-bee {
+  opacity: 0;
+}
+
+@media (max-width: 640px) {
+  .sky-half { flex: 0 0 60%; }
+  .meadow-half { flex: 1 1 40%; }
+  .px-cluster-left { width: 112px; bottom: 52px; left: 8px; }
+  .px-cluster-right { width: 118px; bottom: 52px; right: 8px; }
+  .px-butterfly { width: 26px; top: 18%; left: 10%; }
+  .px-bee { width: 22px; top: 22%; right: 12%; }
+  .cloud-a { left: 8%; transform: scale(0.75); }
+  .cloud-b { right: -14px; transform: scale(0.75); }
+}
+
+/* Glowing fireflies (Night mode meadow magic!) */
+.firefly {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffe98a;
+  box-shadow: 0 0 12px 4px rgba(255, 224, 102, 0.7);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+[data-theme="night"] .firefly {
+  opacity: 0.9;
+  animation: firefly-drift 4.2s ease-in-out infinite alternate;
+}
+
+.ff-1 { top: 26%; left: 16%; }
+.ff-2 { top: 48%; left: 32%; animation-delay: 1s; }
+.ff-3 { top: 30%; right: 24%; animation-delay: 1.8s; }
+.ff-4 { top: 58%; right: 14%; animation-delay: 0.5s; }
+
+@keyframes drift-slow {
+  0% { transform: translateX(-14px); }
+  50% { transform: translateX(24px); }
+  100% { transform: translateX(-14px); }
+}
+
+@keyframes drift-rev {
+  from { transform: translateX(10px); }
+  to { transform: translateX(-26px); }
+}
+
+@keyframes twinkle {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+@keyframes flutter {
+  0%, 100% { transform: translate(0, 0) rotate(-4deg); }
+  35% { transform: translate(18px, -10px) rotate(6deg); }
+  70% { transform: translate(-8px, -4px) rotate(-6deg); }
+}
+
+@keyframes bob-bee {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(-18px, -12px); }
+}
+
+@keyframes firefly-drift {
+  from { transform: translate(0, 0) scale(0.8); opacity: 0.35; }
+  to { transform: translate(10px, -12px) scale(1.15); opacity: 1; }
+}
+
+/* --------------------------------------------------------------------------
+   Stage & Corner Chrome
+   -------------------------------------------------------------------------- */
+.stage {
+  position: relative;
+  z-index: 1;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  padding-left: max(1rem, env(safe-area-inset-left));
+}
+
+@media (min-width: 768px) {
+  .stage {
+    padding: clamp(0.85rem, 2dvh, 1.4rem) 2.25rem clamp(0.75rem, 1.8dvh, 1.2rem);
+  }
+}
+
+/* Allow scrolling ONLY on very short screens or narrow phones with stacked rows */
+@media (max-width: 599px), (max-height: 540px) {
+  .stage {
+    height: auto;
+    max-height: none;
+    min-height: 100dvh;
+    overflow-y: auto;
+  }
+}
+
+.corner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.wordmark {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--sky-ink);
+}
+
+.corner-right {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.corner-icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.65rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  color: var(--sky-ink);
+  transition: background-color 0.2s ease;
+}
+
+.corner-icon-btn:hover {
+  background: var(--sky-surface);
+}
+
+.corner-icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.icon-count {
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="day"] .icon-sun { display: none; }
+[data-theme="night"] .icon-moon { display: none; }
+
+.add-trigger {
+  min-height: 40px;
+  padding: 0 1rem;
+  border-radius: 999px;
+  background: #fffdf5;
+  color: #1c3fa8;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  box-shadow: 0 8px 20px -8px rgba(10, 20, 60, 0.42);
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+[data-theme="night"] .add-trigger {
+  background: #ffe68e;
+  color: #181a2b;
+}
+
+.add-trigger svg {
+  width: 15px;
+  height: 15px;
+}
+
+.add-trigger:hover {
+  transform: translateY(-2px);
+}
+
+/* --------------------------------------------------------------------------
+   Centered Hero: Live Clock + Peek + Book Stack on the Sky/Meadow Horizon
+   -------------------------------------------------------------------------- */
+.shelf-hero {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1060px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(0.2rem, 1dvh, 0.6rem) 0;
+}
+
+.hero-caption {
+  text-align: center;
+  margin-bottom: clamp(0.3rem, 0.9dvh, 0.55rem);
+}
+
+.clock-display {
+  font-family: var(--font-display);
+  font-size: clamp(2.9rem, 9dvh, 5.2rem);
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  font-weight: 400;
+  color: var(--sky-ink);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 8px 24px rgba(12, 24, 72, 0.22);
+}
+
+.hero-whisper {
+  margin: 0.25rem 0 0;
+  font-size: 0.84rem;
+  color: var(--sky-ink-soft);
+  letter-spacing: 0.015em;
+}
+
+/* Floating book peek label — ALWAYS sits cleanly above the lifted spine zone */
+.peek-slot {
+  position: relative;
+  z-index: 30;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: clamp(0.35rem, 1dvh, 0.7rem);
+}
+
+.book-peek {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.42rem 0.7rem 0.42rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(15, 24, 58, 0.28);
+  border: 1px solid var(--sky-border);
+  backdrop-filter: blur(8px);
+  max-width: 92vw;
+}
+
+.peek-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.peek-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.55rem;
+  font-size: 0.82rem;
+}
+
+.peek-copy strong {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+.peek-copy span {
+  font-size: 0.76rem;
+  color: var(--sky-ink-soft);
+}
+
+.peek-remove {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.82);
+  transition: background-color 0.2s ease;
+}
+
+.peek-remove:hover {
+  background: rgba(229, 72, 65, 0.9);
+  color: #ffffff;
+}
+
+.peek-remove svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* --------------------------------------------------------------------------
+   Standing Vertical Spines with Sleek Instrument Serif Lettering
+   -------------------------------------------------------------------------- */
+.shelf-stage {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.85rem;
+  perspective: 1100px;
+}
+
+.shelf-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 960px;
+}
+
+.spines-track {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3px;
+  /* Headroom for hover lift, fluid height so everything fits 100dvh cleanly! */
+  padding: 28px 18px 0;
+  min-height: 0;
+  width: fit-content;
+  max-width: 100%;
+  transform-style: preserve-3d;
+}
+
+@media (max-width: 560px) {
+  .spines-track {
+    padding: 26px 10px 0;
+    gap: 2px;
+  }
+}
+
+.shelf-ledge {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 820px);
+  height: 11px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--ledge-top) 0%, var(--ledge-face) 100%);
+  box-shadow: 0 14px 26px -4px var(--ledge-shadow);
+}
+
+.spine {
+  position: relative;
+  width: var(--spine-w, 56px);
+  height: min(var(--spine-h, 250px), 37dvh);
+  background: var(--spine-bg, #182138);
+  color: var(--spine-ink, #fffaf4);
+  border-radius: 4px 4px 1px 1px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 4px 11px;
+  transform-origin: bottom center;
+  transform: rotate(var(--spine-tilt, 0deg));
+  box-shadow:
+    inset 4px 0 6px rgba(255, 255, 255, 0.18),
+    inset -5px 0 8px rgba(0, 0, 0, 0.16),
+    0 5px 12px rgba(0, 0, 0, 0.2);
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.36s ease;
+  flex-shrink: 0;
+}
+
+.spine::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  border-radius: 4px 4px 0 0;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* Smooth 3D forward tip when hovered or focused */
+.spine:hover,
+.spine:focus-visible,
+.spine.is-active {
+  z-index: 20;
+  outline: none;
+  transform:
+    perspective(900px)
+    translateY(-16px)
+    translateZ(34px)
+    rotateX(-11deg)
+    rotateY(-7deg)
+    scale(1.03);
+  box-shadow:
+    inset 5px 0 8px rgba(255, 255, 255, 0.26),
+    inset -6px 0 12px rgba(0, 0, 0, 0.22),
+    12px 24px 30px -6px rgba(10, 16, 42, 0.45);
+}
+
+.spine-pips {
+  display: flex;
+  gap: 3px;
+}
+
+.pip {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.28;
+}
+
+.pip.lit {
+  opacity: 1;
+}
+
+/* Sleek literary editorial font on vertical spines */
+.spine-title {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-family: var(--font-display);
+  font-size: clamp(0.9rem, 2.1dvh, 1.08rem);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-height: calc(min(var(--spine-h, 250px), 37dvh) - 66px);
+  opacity: var(--ink-fade, 1);
+  transition: opacity 0.3s ease;
+}
+
+.spine-author {
+  writing-mode: vertical-rl;
+  font-family: var(--font-sans);
+  font-size: 0.56rem;
+  font-weight: 500;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  opacity: calc(var(--ink-fade, 1) * 0.72);
+  max-height: 52px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Playful sticker dots for fading / due ink */
+.spine-sticker {
+  position: absolute;
+  right: -6px;
+  top: 24%;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 2px solid #fffdf8;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+  z-index: 3;
+}
+
+.spine-sticker.fading { background: #ef534f; }
+.spine-sticker.due { background: #ffb938; }
+
+@keyframes spine-drop {
+  0% { opacity: 0; transform: translateY(-48px) rotate(-6deg); }
+  70% { opacity: 1; transform: translateY(3px) rotate(1deg); }
+  100% { opacity: 1; transform: translateY(0) rotate(var(--spine-tilt, 0deg)); }
+}
+
+.spine.is-new {
+  animation: spine-drop 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.empty-shelf {
+  text-align: center;
+  padding: 2rem 1.25rem 1rem;
+}
+
+.empty-shelf p {
+  margin: 0 0 1rem;
+  font-size: 0.94rem;
+  color: var(--sky-ink-soft);
+}
+
+/* --------------------------------------------------------------------------
+   Ritual Links & Bottom Chrome resting warmly on the Butter-Yellow Meadow
+   -------------------------------------------------------------------------- */
+.ritual-whisper {
+  margin-top: clamp(0.65rem, 1.8dvh, 1.25rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 0.75rem;
+  position: relative;
+  z-index: 3;
+}
+
+.ritual-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.44rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--meadow-pill-border);
+  background: var(--meadow-pill-bg);
+  color: var(--meadow-ink);
+  backdrop-filter: blur(6px);
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-style: italic;
+  letter-spacing: 0.01em;
+  box-shadow: 0 4px 14px -6px rgba(43, 35, 24, 0.16);
+  transition: transform 0.16s ease, box-shadow 0.2s ease;
+}
+
+.ritual-link:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -6px rgba(43, 35, 24, 0.24);
+}
+
+.ritual-link .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ritual-link .dot.fading { background: #e84e48; }
+.ritual-link .dot.fresh { background: #2c9e78; }
+
+.corner-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.45rem;
+  color: var(--meadow-ink);
+}
+
+.bottom-left,
+.bottom-right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tiny-stat {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--meadow-ink-soft);
+  letter-spacing: 0.02em;
+}
+
+.tiny-sep {
+  color: var(--meadow-ink-soft);
+  opacity: 0.45;
+  font-size: 0.75rem;
+}
+
+.corner-text-btn {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--meadow-ink-soft);
+  padding: 0.36rem 0.68rem;
+  border-radius: 999px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.corner-text-btn:hover {
+  background: var(--meadow-pill-bg);
+  color: var(--meadow-ink);
+}
+
+.wax-pip {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: var(--meadow-ink-soft);
+  opacity: 0.65;
+}
+
+.wax-pip svg {
+  width: 21px;
+  height: 21px;
+}
+
+.wax-pip .wax-check { opacity: 0.28; }
+
+.wax-pip.sealed {
+  color: var(--wax-sealed);
+  opacity: 1;
+}
+
+.wax-pip.sealed .wax-check { opacity: 1; }
+
+/* --------------------------------------------------------------------------
+   Fading Popover & Add-Book Modal
+   -------------------------------------------------------------------------- */
+.due-popover {
+  position: fixed;
+  top: 70px;
+  right: 16px;
+  width: min(310px, calc(100vw - 32px));
+  z-index: 40;
+  background: var(--modal-bg);
+  color: var(--modal-ink);
+  border-radius: 18px;
+  padding: 0.9rem;
+  box-shadow: 0 20px 44px rgba(8, 14, 42, 0.32);
+  border: 1px solid var(--modal-line);
+}
+
+@media (min-width: 768px) {
+  .due-popover { right: 36px; top: 76px; }
+}
+
+.due-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--modal-muted);
+  margin-bottom: 0.55rem;
+}
+
+.due-close {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--modal-muted);
+}
+
+.due-close svg { width: 15px; height: 15px; }
+
+.due-item {
+  width: 100%;
+  text-align: left;
+  padding: 0.6rem 0.7rem;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.due-item:hover { background: var(--modal-input); }
+.due-item strong { display: block; font-size: 0.86rem; }
+.due-item small { color: var(--modal-muted); font-size: 0.73rem; }
+.due-pct { font-size: 0.76rem; font-weight: 600; color: #dc4a43; flex-shrink: 0; }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(10, 16, 40, 0.52);
+  backdrop-filter: blur(8px);
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.modal-backdrop.open { display: flex; }
+
+@media (min-width: 640px) {
+  .modal-backdrop { align-items: center; padding: 1.25rem; }
+}
+
+.modal-sheet {
+  width: 100%;
+  max-width: 500px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: var(--modal-bg);
+  color: var(--modal-ink);
+  border-radius: 26px 26px 0 0;
+  padding: 1.35rem 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.36);
+}
+
+@media (min-width: 640px) {
+  .modal-sheet { border-radius: 24px; padding: 1.65rem; }
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.modal-title {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 400;
+  margin: 0;
+  line-height: 1;
+}
+
+.modal-close {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--modal-muted);
+  background: var(--modal-input);
+}
+
+.modal-close svg { width: 16px; height: 16px; }
+
+.tab-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+  background: var(--modal-input);
+  padding: 0.25rem;
+  border-radius: 12px;
+  margin-bottom: 1rem;
+}
+
+.tab-btn {
+  min-height: 38px;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--modal-muted);
+}
+
+.tab-btn.active {
+  background: var(--modal-bg);
+  color: var(--modal-ink);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 1.55rem 1rem;
+  border: 1.5px dashed var(--modal-accent);
+  border-radius: 16px;
+  background: var(--modal-input);
+  text-align: center;
+  cursor: pointer;
+  margin-bottom: 0.95rem;
+}
+
+.drop-icon { width: 28px; height: 28px; color: var(--modal-accent); }
+.dropzone strong { font-size: 0.9rem; }
+.dropzone small { color: var(--modal-muted); font-size: 0.76rem; }
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-bottom: 0.8rem;
+}
+
+.field label { font-size: 0.75rem; font-weight: 600; color: var(--modal-muted); }
+.field label span { font-weight: 400; }
+
+.field input,
+.field textarea,
+.field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--modal-line);
+  background: var(--modal-input);
+  color: var(--modal-ink);
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.field input:focus,
+.field textarea:focus,
+.field select:focus { border-color: var(--modal-accent); }
+
+.field textarea { min-height: 120px; resize: vertical; }
+
+.field-row { display: grid; grid-template-columns: 1fr; gap: 0.7rem; }
+@media (min-width: 520px) { .field-row { grid-template-columns: 1fr 1fr; } }
+
+.modal-submit {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 12px;
+  background: var(--modal-accent);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-top: 0.25rem;
+}
+
+.modal-submit:disabled { opacity: 0.65; cursor: wait; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  transform: translate(-50%, 14px);
+  z-index: 80;
+  max-width: min(92vw, 440px);
+  padding: 0.7rem 1.1rem;
+  border-radius: 999px;
+  background: #171d38;
+  color: #fffaf0;
+  font-size: 0.82rem;
+  font-weight: 500;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  text-align: center;
+}
+
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pixel-cloud,
+  .sparkle,
+  .pixel-stars,
+  .px-butterfly,
+  .px-bee,
+  .firefly,
+  .spine.is-new {
+    animation: none !important;
+  }
+}
