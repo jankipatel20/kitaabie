@@ -397,12 +397,20 @@ def synthesize_speech_b64(
         speaker=profile[speaker_key],
         model="bulbul:v4-flash",
         output_audio_codec="mp3",
-        pace=1.03,
-        enable_cached_responses=True,
+        pace=1.08,
+        temperature=0.82,
+        enable_preprocessing=True,
+        enable_cached_responses=False,
     )
     if not resp.audios:
         raise RuntimeError("Bulbul returned no audio.")
     return resp.audios[0]
+
+
+def _clean_audio_mime(content_type: str) -> str:
+    """Strip ';codecs=opus' parameters that browsers append to MediaRecorder blobs."""
+    base = (content_type or "audio/webm").split(";", 1)[0].strip().lower()
+    return base or "audio/webm"
 
 
 # ---------------------------------------------------------------------------
@@ -417,8 +425,9 @@ def transcribe_voice(
 ) -> Tuple[str, str]:
     """Transcribe Hinglish or regional-language speech via Saaras v4 (codemix mode)."""
     client = get_client()
+    clean_mime = _clean_audio_mime(content_type)
     resp = client.speech_to_text.transcribe(
-        file=(filename, audio_bytes, content_type),
+        file=(filename, audio_bytes, clean_mime),
         model="saaras:v4",
         mode="codemix",
         language_code="unknown",
@@ -683,8 +692,9 @@ def dictate_margin_note(
 ) -> Tuple[str, str]:
     """Turn a quick spoken margin note into cleanly punctuated ready-to-save text."""
     client = get_client()
+    clean_mime = _clean_audio_mime(content_type)
     resp = client.dictate.transcribe(
-        file=(filename, audio_bytes, content_type),
+        file=(filename, audio_bytes, clean_mime),
     )
     clean_text = (resp.text or resp.transcript or "").strip()
     return clean_text, (resp.language_code or "en-IN")

@@ -542,3 +542,17 @@ def clear_sample_books() -> int:
     ]
     save_store(store)
     return len(sample_ids)
+
+
+def restore_sample_books() -> int:
+    """Restore any missing sample books without removing user-added books."""
+    store = load_store()
+    existing_ids = {b["id"] for b in store["books"]}
+    seed_books = _seed_data()["books"]
+    added = 0
+    for sb in seed_books:
+        if sb["id"] not in existing_ids:
+            store["books"].append(sb)
+            added += 1
+    save_store(store)
+    return added

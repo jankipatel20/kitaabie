@@ -106,6 +106,12 @@ def clear_samples() -> dict:
     return {"removed_count": removed}
 
 
+@app.post("/api/books/restore-samples")
+def restore_samples() -> dict:
+    added = store.restore_sample_books()
+    return {"added_count": added}
+
+
 @app.delete("/api/books/{book_id}")
 def remove_book(book_id: str) -> dict:
     try:
