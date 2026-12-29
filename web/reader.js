@@ -677,18 +677,20 @@ async function handleExplainSentence(line, tappedPage = "left") {
   renderReader();
 
   try {
-    const res = await fetch("/api/page/explain", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        book_id: readerState.book.id,
-        chapter_id: ch.id,
-        selected_line: line,
-        language: "auto",
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "could not explain line");
+    const data = await window.apiFetchJson(
+      "/api/page/explain",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          book_id: readerState.book.id,
+          chapter_id: ch.id,
+          selected_line: line,
+          language: "auto",
+        }),
+      },
+      "could not explain line"
+    );
     readerState.marginExplain = {
       line,
       explanation: data.explanation,
@@ -711,17 +713,19 @@ async function handleTypedNote(e) {
   if (!text) return;
 
   try {
-    const res = await fetch("/api/notes/text", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        book_id: readerState.book.id,
-        text,
-        page: pageInput.value.trim(),
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "could not save note");
+    const data = await window.apiFetchJson(
+      "/api/notes/text",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          book_id: readerState.book.id,
+          text,
+          page: pageInput.value.trim(),
+        }),
+      },
+      "could not save note"
+    );
     readerState.book.margin_notes = [
       data.note,
       ...(readerState.book.margin_notes || []),
@@ -762,9 +766,11 @@ async function handleDictateToggle() {
 
       showToast("formatting with sarvam dictate...");
       try {
-        const res = await fetch("/api/notes/dictate", { method: "POST", body: fd });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "dictation failed");
+        const data = await window.apiFetchJson(
+          "/api/notes/dictate",
+          { method: "POST", body: fd },
+          "dictation failed"
+        );
         readerState.book.margin_notes = [
           data.note,
           ...(readerState.book.margin_notes || []),

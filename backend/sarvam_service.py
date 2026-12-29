@@ -117,7 +117,7 @@ def parse_document_bytes(
     filename: str,
     content_type: str = "application/octet-stream",
     language: Optional[str] = None,
-    poll_timeout_s: int = 90,
+    poll_timeout_s: int = 120,
 ) -> str:
     """Upload a book page photo or PDF to Sarvam Doc AI and return reading-order text."""
     client = get_client()
@@ -136,7 +136,7 @@ def parse_document_bytes(
             break
         if status_resp.status in ("failed", "rejected"):
             raise RuntimeError(f"Document AI job failed: {status_resp.error}")
-        time.sleep(1.5)
+        time.sleep(5)
     else:
         raise TimeoutError("Document AI took too long to parse the page.")
 

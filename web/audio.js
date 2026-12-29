@@ -190,18 +190,20 @@ async function generateAndPlay(mode) {
 
   try {
     if (mode === "read-aloud") {
-      const res = await fetch("/api/show/read-aloud", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          book_id: book.id,
-          chapter_id: ch.id,
-          language: audioState.language,
-          include_audio: true,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "read aloud failed");
+      const data = await window.apiFetchJson(
+        "/api/show/read-aloud",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            book_id: book.id,
+            chapter_id: ch.id,
+            language: audioState.language,
+            include_audio: true,
+          }),
+        },
+        "read aloud failed"
+      );
       audioState.segments = (data.segments || []).map((s) => ({
         index: s.index,
         speaker: "narrator",
@@ -209,19 +211,21 @@ async function generateAndPlay(mode) {
         audio_b64: s.audio_b64,
       }));
     } else {
-      const res = await fetch("/api/show/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          book_id: book.id,
-          chapter_id: ch.id,
-          language: audioState.language,
-          style: "debate",
-          include_audio: true,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "discussion failed");
+      const data = await window.apiFetchJson(
+        "/api/show/generate",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            book_id: book.id,
+            chapter_id: ch.id,
+            language: audioState.language,
+            style: "debate",
+            include_audio: true,
+          }),
+        },
+        "discussion failed"
+      );
       audioState.segments = (data.turns || []).map((t) => ({
         index: t.index,
         speaker: t.speaker || t.role,
@@ -266,9 +270,11 @@ async function sendInterruption({ audioBlob = null, questionText = "" }) {
   if (audioBlob) fd.append("audio", audioBlob, "interrupt.webm");
 
   try {
-    const res = await fetch("/api/show/interrupt", { method: "POST", body: fd });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "could not answer");
+    const data = await window.apiFetchJson(
+      "/api/show/interrupt",
+      { method: "POST", body: fd },
+      "could not answer"
+    );
 
     audioState.interruptHistory.unshift({
       question: data.question_transcript,

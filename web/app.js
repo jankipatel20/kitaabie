@@ -484,17 +484,13 @@ function renderAddLanguagePicker(selectedCode = null) {
 }
 
 async function loadHealth() {
-  const res = await fetch("/api/health");
-  if (!res.ok) throw new Error("Backend offline");
-  const data = await res.json();
+  const data = await window.apiFetchJson("/api/health", {}, "Backend offline");
   state.languages = data.languages || [];
   renderAddLanguagePicker("en-IN");
 }
 
 async function loadLibrary() {
-  const res = await fetch("/api/library");
-  if (!res.ok) throw new Error("Could not load shelf");
-  state.library = await res.json();
+  state.library = await window.apiFetchJson("/api/library", {}, "Could not load shelf");
   renderShelf();
   renderMeta();
 }
@@ -531,9 +527,11 @@ async function handleClearSamples() {
 
 async function handleRestoreSamples() {
   try {
-    const res = await fetch("/api/books/restore-samples", { method: "POST" });
-    if (!res.ok) throw new Error("failed to load samples");
-    const data = await res.json();
+    const data = await window.apiFetchJson(
+      "/api/books/restore-samples",
+      { method: "POST" },
+      "failed to load samples"
+    );
     await loadLibrary();
     showToast(`loaded ${data.added_count} sample books`);
   } catch (err) {
@@ -594,12 +592,14 @@ async function handleIngestSubmit(event) {
       : "stacking your book...";
 
   try {
-    const res = await fetch("/api/books/ingest", {
-      method: "POST",
-      body: formData,
-    });
-    const payload = await res.json();
-    if (!res.ok) throw new Error(payload.detail || "upload failed");
+    const payload = await window.apiFetchJson(
+      "/api/books/ingest",
+      {
+        method: "POST",
+        body: formData,
+      },
+      "upload failed"
+    );
 
     state.newestBookId = payload.book.id;
     el("ingest-form").reset();

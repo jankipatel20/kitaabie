@@ -9,6 +9,65 @@
 
 const LAST_CHAPTER_KEY = "kitaabie-last-chapters";
 
+/* Safe JSON fetch helper: handles plain-text proxy errors (like "rate limited")
+   and quietly retries once on 429 / 503 before showing a calm error message. */
+window.apiFetchJson = async function apiFetchJson(
+  url,
+  options = {},
+  fallbackMsg = "something went wrong — please try again"
+) {
+  const maxAttempts = 2;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const res = await fetch(url, options);
+    const rawText = await res.text();
+    let data = null;
+    if (rawText) {
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = null;
+      }
+    }
+
+    const lower = (rawText || "").toLowerCase();
+    const isRateLimited =
+      res.status === 429 ||
+      lower.includes("rate limit") ||
+      lower.includes("too many requests");
+    const isTransient = res.status === 503 || res.status === 502;
+
+    if ((isRateLimited || isTransient) && attempt < maxAttempts) {
+      await new Promise((r) => setTimeout(r, 1400));
+      continue;
+    }
+
+    if (!res.ok) {
+      if (data && typeof data.detail === "string" && data.detail.trim()) {
+        throw new Error(data.detail);
+      }
+      if (data && data.error && typeof data.error.message === "string") {
+        throw new Error(data.error.message);
+      }
+      if (isRateLimited) {
+        throw new Error("busy right now — wait a few seconds and try again");
+      }
+      if (isTransient) {
+        throw new Error("server hiccup — please try again in a moment");
+      }
+      throw new Error(fallbackMsg);
+    }
+
+    if (data === null) {
+      if (isRateLimited) {
+        throw new Error("busy right now — wait a few seconds and try again");
+      }
+      throw new Error(fallbackMsg);
+    }
+    return data;
+  }
+  throw new Error(fallbackMsg);
+};
+
 /* Soft device haptic feedback (respects devices without vibration cleanly) */
 window.kitaabieHaptic = function kitaabieHaptic(pattern = 10) {
   try {

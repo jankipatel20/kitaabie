@@ -79,9 +79,11 @@ async function submitRecall({ audioBlob = null, explanationText = "" }) {
   if (audioBlob) fd.append("audio", audioBlob, "recall_answer.webm");
 
   try {
-    const res = await fetch("/api/recall/evaluate", { method: "POST", body: fd });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "could not evaluate recall");
+    const data = await window.apiFetchJson(
+      "/api/recall/evaluate",
+      { method: "POST", body: fd },
+      "could not evaluate recall"
+    );
 
     recallState.result = { ...data, justStamped: true };
 
