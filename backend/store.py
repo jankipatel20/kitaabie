@@ -57,10 +57,10 @@ def _seed_data() -> Dict[str, Any]:
     """Initial demo library with realistic retention states (fresh, fading, due)."""
     return {
         "profile": {
-            "streak_days": 6,
+            "streak_days": 0,
             "preferred_language": "hinglish",
-            "total_recalls": 14,
-            "minutes_listened": 82,
+            "total_recalls": 0,
+            "minutes_listened": 0,
         },
         "books": [
             {
@@ -234,20 +234,7 @@ def _seed_data() -> Dict[str, Any]:
                 "margin_notes": [],
             },
         ],
-        "recall_history": [
-            {
-                "id": "rec-seed-1",
-                "book_id": "atomic-habits",
-                "chapter_id": "ah-ch1",
-                "chapter_title": "The Surprising Power of Tiny Habits",
-                "verdict": "nailed_it",
-                "score": 88,
-                "confidence": 0.91,
-                "transcript": "Roz 1% better hone se compounding hoti hai aur results pehle dikhte nahi hain jaise ice cube melt hone se pehle.",
-                "feedback": "Crisp analogy! You nailed compounding and the delayed breakthrough. Next time, also mention systems vs goals.",
-                "created_at": _days_from_now(-1),
-            }
-        ],
+        "recall_history": [],
     }
 
 
@@ -280,6 +267,32 @@ def save_store(data: Dict[str, Any]) -> None:
     db_path.write_text(
         json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+
+
+def _compute_streak_days(history: List[Dict[str, Any]]) -> int:
+    """Count consecutive UTC days with at least one recall ending today or yesterday."""
+    days = set()
+    for r in history or []:
+        ts = str(r.get("created_at", ""))
+        if len(ts) >= 10:
+            try:
+                days.add(datetime.fromisoformat(ts).astimezone(timezone.utc).date())
+            except Exception:
+                continue
+    if not days:
+        return 0
+    today = datetime.now(timezone.utc).date()
+    if today in days:
+        cursor = today
+    elif (today - timedelta(days=1)) in days:
+        cursor = today - timedelta(days=1)
+    else:
+        return 0
+    streak = 0
+    while cursor in days:
+        streak += 1
+        cursor -= timedelta(days=1)
+    return streak
 
 
 def list_books_summary() -> Dict[str, Any]:
@@ -319,11 +332,12 @@ def list_books_summary() -> Dict[str, Any]:
 
     # Compute Today's 2 Pages ritual (1 fading/due page + 1 fresh/new page to keep reading).
     today_iso = datetime.now(timezone.utc).date().isoformat()
+    history = store.get("recall_history", [])
     reviewed_today = sum(
-        1
-        for r in store.get("recall_history", [])
-        if str(r.get("created_at", "")).startswith(today_iso)
+        1 for r in history if str(r.get("created_at", "")).startswith(today_iso)
     )
+    store["profile"]["streak_days"] = _compute_streak_days(history)
+    store["profile"]["total_recalls"] = len(history)
     restore_pick = due_queue[0] if due_queue else None
     fresh_candidates: List[Dict[str, Any]] = []
     for book in books_out:
@@ -506,6 +520,8 @@ def record_recall_result(
         "created_at": _now_iso(),
     }
     store.setdefault("recall_history", []).insert(0, entry)
+    store["profile"]["streak_days"] = _compute_streak_days(store["recall_history"])
+    store["profile"]["total_recalls"] = len(store["recall_history"])
     save_store(store)
     return {
         "entry": entry,
