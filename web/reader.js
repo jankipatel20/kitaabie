@@ -14,9 +14,11 @@ const readerState = {
   spreadIdx: 0, // Sub-spread inside a long chapter (0 -> pp.1-2, 1 -> pp.3-4, etc.)
   tab: "read", // "read" (true 2-page spill!) | "notes" | "listen" | "recall"
   mobileSide: "left",
+  tocTab: "chapters", // "chapters" | "bookmarks"
   soundMuted: localStorage.getItem("kitaabie-flip-muted") === "1",
   selectedSentence: null,
   marginExplain: null,
+  explainSide: "right", // Opposite side of the tapped sentence ("left" | "right")
   explainLoading: false,
   recorder: null,
   isRecordingNote: false,
@@ -239,7 +241,7 @@ function renderReader() {
     .forEach((span) => {
       span.addEventListener("click", () => {
         const line = allSentences[Number(span.dataset.sentenceIdx)];
-        if (line) handleExplainSentence(line);
+        if (line) handleExplainSentence(line, "left");
       });
     });
 
@@ -252,10 +254,12 @@ function renderReader() {
     isLastSpreadOfChapter,
   });
 
-  // Render ALL real bookmark states simultaneously:
-  // - Current chapter bookmarked -> full flower resting ON TOP of the right margin
-  // - Nearest earlier bookmarked chapter -> peeking petals behind the LEFT top edge
-  // - Nearest later bookmarked chapter -> peeking petals behind the RIGHT top edge
+  renderFloatingMarginNote();
+
+  // Render ALL real per-spread bookmark states simultaneously (works across 1000+ pages & chapters!):
+  // - Current spread bookmarked -> full flower resting ON TOP of the right margin
+  // - Nearest earlier bookmarked spread -> peeking petals behind LEFT top edge (w/ count pip)
+  // - Nearest later bookmarked spread -> peeking petals behind RIGHT top edge (w/ count pip)
   const flowerLayer = document.getElementById("flower-bookmarks-layer");
   if (flowerLayer) {
     const chapters = book.chapters || [];
@@ -263,42 +267,39 @@ function renderReader() {
       typeof window.getSelectedFlower === "function"
         ? window.getSelectedFlower()
         : { file: "/assets/flowers/forget-me-not.png", name: "flower" };
-    const currentIsBm = isChapterBookmarked(ch);
+    const currentIsBm = isSpreadBookmarked(ch, readerState.spreadIdx);
     const isShowingFull =
       currentIsBm &&
       readerState.tab === "read" &&
       (window.innerWidth >= 820 || readerState.mobileSide === "right");
 
-    let earlierIdx = -1;
-    let earlierCount = 0;
-    let laterIdx = -1;
-    let laterCount = 0;
-    for (let i = readerState.chapterIdx - 1; i >= 0; i -= 1) {
-      if (isChapterBookmarked(chapters[i])) {
-        if (earlierIdx < 0) earlierIdx = i;
-        earlierCount += 1;
-      }
-    }
-    for (let i = readerState.chapterIdx + 1; i < chapters.length; i += 1) {
-      if (isChapterBookmarked(chapters[i])) {
-        if (laterIdx < 0) laterIdx = i;
-        laterCount += 1;
-      }
-    }
+    const allBms = getAllBookBookmarks(book);
+    const earlier = allBms.filter(
+      (b) =>
+        b.chapterIdx < readerState.chapterIdx ||
+        (b.chapterIdx === readerState.chapterIdx && b.spreadIdx < readerState.spreadIdx)
+    );
+    const later = allBms.filter(
+      (b) =>
+        b.chapterIdx > readerState.chapterIdx ||
+        (b.chapterIdx === readerState.chapterIdx && b.spreadIdx > readerState.spreadIdx)
+    );
+    const nearestEarlier = earlier.length ? earlier[earlier.length - 1] : null;
+    const nearestLater = later.length ? later[0] : null;
 
     const parts = [];
-    if (earlierIdx >= 0) {
-      const target = chapters[earlierIdx];
+    if (nearestEarlier) {
       parts.push(`
         <button
           type="button"
           class="peek-flower-btn is-behind-left"
-          data-jump-ch="${earlierIdx}"
-          title="Jump back to bookmark: ${escapeHtml(target.title)} (${earlierCount} earlier)"
-          aria-label="Jump back to bookmarked chapter ${escapeHtml(target.title)}"
+          data-jump-ch="${nearestEarlier.chapterIdx}"
+          data-jump-spread="${nearestEarlier.spreadIdx}"
+          title="Jump back to bookmark: ${escapeHtml(nearestEarlier.title)} (${earlier.length} earlier)"
+          aria-label="Jump back to bookmark"
         >
           <img src="${bmFlower.file}" alt="" />
-          ${earlierCount > 1 ? `<span class="bm-count-pip">${earlierCount}</span>` : ""}
+          ${earlier.length > 1 ? `<span class="bm-count-pip">${earlier.length}</span>` : ""}
         </button>`);
     }
     if (isShowingFull) {
@@ -306,30 +307,33 @@ function renderReader() {
         <div class="peek-flower-btn is-on-page" aria-hidden="true">
           <img src="${bmFlower.file}" alt="${escapeHtml(bmFlower.name)} bookmark" />
         </div>`);
-    } else if (laterIdx >= 0) {
-      const target = chapters[laterIdx];
+    } else if (nearestLater) {
       parts.push(`
         <button
           type="button"
           class="peek-flower-btn is-behind-right"
-          data-jump-ch="${laterIdx}"
-          title="Jump forward to bookmark: ${escapeHtml(target.title)} (${laterCount} ahead)"
-          aria-label="Jump forward to bookmarked chapter ${escapeHtml(target.title)}"
+          data-jump-ch="${nearestLater.chapterIdx}"
+          data-jump-spread="${nearestLater.spreadIdx}"
+          title="Jump forward to bookmark: ${escapeHtml(nearestLater.title)} (${later.length} ahead)"
+          aria-label="Jump forward to bookmark"
         >
           <img src="${bmFlower.file}" alt="" />
-          ${laterCount > 1 ? `<span class="bm-count-pip">${laterCount}</span>` : ""}
+          ${later.length > 1 ? `<span class="bm-count-pip">${later.length}</span>` : ""}
         </button>`);
     }
 
     flowerLayer.innerHTML = parts.join("");
     flowerLayer.querySelectorAll("[data-jump-ch]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const targetIdx = Number(btn.dataset.jumpCh);
-        if (Number.isNaN(targetIdx) || !chapters[targetIdx]) return;
-        const dir = targetIdx > readerState.chapterIdx ? "next" : "prev";
-        triggerFlipAnimation(dir);
-        readerState.chapterIdx = targetIdx;
-        readerState.spreadIdx = 0;
+        const targetChIdx = Number(btn.dataset.jumpCh);
+        const targetSpIdx = Number(btn.dataset.jumpSpread || 0);
+        if (Number.isNaN(targetChIdx) || !chapters[targetChIdx]) return;
+        const goingForward =
+          targetChIdx > readerState.chapterIdx ||
+          (targetChIdx === readerState.chapterIdx && targetSpIdx > readerState.spreadIdx);
+        triggerFlipAnimation(goingForward ? "next" : "prev");
+        readerState.chapterIdx = targetChIdx;
+        readerState.spreadIdx = targetSpIdx;
         readerState.tab = "read";
         readerState.mobileSide = "left";
         readerState.selectedSentence = null;
@@ -339,6 +343,8 @@ function renderReader() {
           window.saveLastChapter(readerState.book.id, targetCh.id);
         }
         renderReader();
+        document.getElementById("reader-page-left").scrollTop = 0;
+        document.getElementById("reader-page-right").scrollTop = 0;
       });
     });
   }
@@ -365,28 +371,38 @@ function renderReader() {
 
 const FLOWER_BOOKMARKS_KEY = "kitaabie-flower-bookmarks";
 
-function isChapterBookmarked(ch) {
-  if (!ch) return false;
-  if (ch.voice_bookmark && ch.voice_bookmark.url) return true;
+function getBookmarkKey(ch, spreadIdx = 0) {
+  return ch ? `${ch.id}:${spreadIdx}` : "";
+}
+
+function loadBookmarkSet() {
   try {
-    const set = new Set(JSON.parse(localStorage.getItem(FLOWER_BOOKMARKS_KEY) || "[]"));
-    return set.has(ch.id);
+    return new Set(JSON.parse(localStorage.getItem(FLOWER_BOOKMARKS_KEY) || "[]"));
   } catch {
-    return false;
+    return new Set();
   }
 }
 
-function toggleChapterBookmark(ch) {
+function isSpreadBookmarked(ch, spreadIdx) {
+  if (!ch) return false;
+  const set = loadBookmarkSet();
+  if (set.has(getBookmarkKey(ch, spreadIdx))) return true;
+  // Voice bookmarks anchor to spread 0 of their chapter.
+  if (spreadIdx === 0 && ch.voice_bookmark && ch.voice_bookmark.url) return true;
+  return false;
+}
+
+function toggleSpreadBookmark(ch, spreadIdx) {
   if (!ch) return false;
   try {
-    const arr = JSON.parse(localStorage.getItem(FLOWER_BOOKMARKS_KEY) || "[]");
-    const set = new Set(arr);
+    const key = getBookmarkKey(ch, spreadIdx);
+    const set = loadBookmarkSet();
     let nowSaved;
-    if (set.has(ch.id)) {
-      set.delete(ch.id);
+    if (set.has(key)) {
+      set.delete(key);
       nowSaved = false;
     } else {
-      set.add(ch.id);
+      set.add(key);
       nowSaved = true;
     }
     localStorage.setItem(FLOWER_BOOKMARKS_KEY, JSON.stringify([...set]));
@@ -396,9 +412,25 @@ function toggleChapterBookmark(ch) {
   }
 }
 
+/* Flatten EVERY (chapterIdx, spreadIdx) bookmark across the whole book in reading order! */
+function getAllBookBookmarks(book) {
+  const result = [];
+  const chapters = book?.chapters || [];
+  chapters.forEach((c, ci) => {
+    const sc = Math.max(1, Math.ceil(paginateSentences(splitSentencesClient(c.content)).length / 2));
+    for (let si = 0; si < sc; si += 1) {
+      if (isSpreadBookmarked(c, si)) {
+        result.push({ chapterIdx: ci, spreadIdx: si, title: c.title });
+      }
+    }
+  });
+  return result;
+}
+
 function renderRightPage(book, ch, ctx = {}) {
   const right = document.getElementById("reader-page-right");
-  const hasFlower = readerState.tab === "read" && isChapterBookmarked(ch);
+  const hasFlower =
+    readerState.tab === "read" && isSpreadBookmarked(ch, readerState.spreadIdx);
   right.classList.toggle("has-pressed-flower", hasFlower);
 
   // Default "read" mode: seamless continuation of the chapter onto the right page!
@@ -442,22 +474,9 @@ function renderRightPage(book, ch, ctx = {}) {
         </div>`
         : "";
 
-    const explainSticky = readerState.explainLoading
-      ? `<div class="margin-sticky"><p class="mn-label">margin note</p><p class="mn-body">writing a note in the margin...</p></div>`
-      : readerState.marginExplain
-        ? `<div class="margin-sticky">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem">
-              <p class="mn-label" style="margin:0">margin note · ${escapeHtml(readerState.marginExplain.lang)}</p>
-              <button type="button" id="dismiss-explain" style="font-size:0.72rem;opacity:0.65">close</button>
-            </div>
-            <p class="mn-quote" style="margin-top:0.25rem">“${escapeHtml(readerState.marginExplain.line)}”</p>
-            <p class="mn-body">${escapeHtml(readerState.marginExplain.explanation)}</p>
-          </div>`
-        : "";
+    const bookmarked = isSpreadBookmarked(ch, readerState.spreadIdx);
 
-    const bookmarked = isChapterBookmarked(ch);
-
-    right.innerHTML = `
+      right.innerHTML = `
       <div class="running-head">
         <span>${escapeHtml(ch.title)}</span>
         <button type="button" class="bm-toggle-btn ${bookmarked ? "saved" : ""}" id="toggle-flower-bm" title="Bookmark or remove bookmark on this page">
@@ -467,7 +486,6 @@ function renderRightPage(book, ch, ctx = {}) {
           <span>${bookmarked ? "bookmarked" : "bookmark"}</span>
         </button>
       </div>
-      ${explainSticky}
       ${continuedHtml}
       ${
         conceptsHtml
@@ -484,7 +502,7 @@ function renderRightPage(book, ch, ctx = {}) {
     const bmBtn = document.getElementById("toggle-flower-bm");
     if (bmBtn) {
       bmBtn.addEventListener("click", () => {
-        const saved = toggleChapterBookmark(ch);
+        const saved = toggleSpreadBookmark(ch, readerState.spreadIdx);
         if (typeof window.kitaabieHaptic === "function") window.kitaabieHaptic(10);
         showToast(
           saved
@@ -498,17 +516,9 @@ function renderRightPage(book, ch, ctx = {}) {
     right.querySelectorAll(".sentence").forEach((span) => {
       span.addEventListener("click", () => {
         const line = allSentences[Number(span.dataset.sentenceIdx)];
-        if (line) handleExplainSentence(line);
+        if (line) handleExplainSentence(line, "right");
       });
     });
-    const dismissBtn = document.getElementById("dismiss-explain");
-    if (dismissBtn) {
-      dismissBtn.addEventListener("click", () => {
-        readerState.marginExplain = null;
-        readerState.selectedSentence = null;
-        renderReader();
-      });
-    }
     return;
   }
 
@@ -525,21 +535,6 @@ function renderRightPage(book, ch, ctx = {}) {
     }
     return;
   }
-
-  const explainHtml = readerState.explainLoading
-    ? `
-      <div class="margin-sticky">
-        <p class="mn-label">margin note</p>
-        <p class="mn-body">writing a note in the margin...</p>
-      </div>`
-    : readerState.marginExplain
-      ? `
-      <div class="margin-sticky">
-        <p class="mn-label">margin note · ${escapeHtml(readerState.marginExplain.lang)}</p>
-        <p class="mn-quote">“${escapeHtml(readerState.marginExplain.line)}”</p>
-        <p class="mn-body">${escapeHtml(readerState.marginExplain.explanation)}</p>
-      </div>`
-      : "";
 
   const notes = book.margin_notes || [];
   const notesHtml = notes.length
@@ -562,8 +557,6 @@ function renderRightPage(book, ch, ctx = {}) {
       <span>margins &amp; notes</span>
       <span>${notes.length} written</span>
     </div>
-
-    ${explainHtml}
 
     <form class="notebook-form" id="note-form">
       <div class="notebook-line">
@@ -592,13 +585,94 @@ function renderRightPage(book, ch, ctx = {}) {
 /* --------------------------------------------------------------------------
    Sarvam Calls: Margin Explain & Dictate Voice Notes
    -------------------------------------------------------------------------- */
-async function handleExplainSentence(line) {
+function renderFloatingMarginNote() {
+  const host = document.getElementById("floating-margin-note");
+  if (!host) return;
+  if (!readerState.explainLoading && !readerState.marginExplain) {
+    host.hidden = true;
+    host.innerHTML = "";
+    return;
+  }
+
+  host.dataset.side = readerState.explainSide === "left" ? "left" : "right";
+  host.hidden = false;
+
+  const closeIcon = `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M18 6L6 18M6 6l12 12" />
+    </svg>`;
+
+  if (readerState.explainLoading) {
+    host.innerHTML = `
+      <div class="margin-sticky is-floating">
+        <div class="mn-head">
+          <p class="mn-label">margin note</p>
+          <button type="button" class="mn-close" id="dismiss-explain" aria-label="Close margin note">${closeIcon}</button>
+        </div>
+        <p class="mn-body mn-loading">writing a note in the margin...</p>
+      </div>`;
+  } else {
+    host.innerHTML = `
+      <div class="margin-sticky is-floating">
+        <div class="mn-head">
+          <p class="mn-label">margin note · ${escapeHtml(readerState.marginExplain.lang)}</p>
+          <button type="button" class="mn-close" id="dismiss-explain" aria-label="Close margin note">${closeIcon}</button>
+        </div>
+        <p class="mn-quote">“${escapeHtml(readerState.marginExplain.line)}”</p>
+        <p class="mn-body">${escapeHtml(readerState.marginExplain.explanation)}</p>
+      </div>`;
+  }
+
+  const dismissBtn = document.getElementById("dismiss-explain");
+  if (dismissBtn) {
+    dismissBtn.addEventListener("click", () => {
+      readerState.marginExplain = null;
+      readerState.explainLoading = false;
+      readerState.selectedSentence = null;
+      renderReader();
+    });
+  }
+
+  // Aim the speech-bubble tail directly at the highlighted excerpt on desktop spreads
+  if (window.matchMedia("(min-width: 820px)").matches) {
+    requestAnimationFrame(() => {
+      const spread = document.getElementById("book-spread");
+      const target = document.querySelector("#book-spread .sentence.selected");
+      if (!spread || !target || host.hidden) return;
+      const spreadRect = spread.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const hostRect = host.getBoundingClientRect();
+      if (!hostRect.height) return;
+
+      const targetMidY = targetRect.top + targetRect.height / 2;
+      const minCenter = spreadRect.top + 52 + hostRect.height / 2;
+      const maxCenter = spreadRect.bottom - 52 - hostRect.height / 2;
+      const desiredCenter =
+        minCenter <= maxCenter
+          ? Math.max(minCenter, Math.min(maxCenter, targetMidY))
+          : spreadRect.top + spreadRect.height / 2;
+
+      host.style.top = `${Math.round(desiredCenter - spreadRect.top)}px`;
+      const newTop = desiredCenter - hostRect.height / 2;
+      const rawTailY = targetMidY - newTop;
+      const clampedTailY = Math.max(
+        24,
+        Math.min(hostRect.height - 24, rawTailY)
+      );
+      host.style.setProperty("--tail-y", `${Math.round(clampedTailY)}px`);
+    });
+  } else {
+    host.style.removeProperty("top");
+    host.style.removeProperty("--tail-y");
+  }
+}
+
+async function handleExplainSentence(line, tappedPage = "left") {
   const ch = currentChapter();
   if (!readerState.book || !ch) return;
 
   readerState.selectedSentence = line;
-  if (readerState.tab !== "read") readerState.tab = "notes";
-  readerState.mobileSide = "right";
+  readerState.explainSide = tappedPage === "right" ? "left" : "right";
   readerState.explainLoading = true;
   renderReader();
 
@@ -726,7 +800,11 @@ function flipNext() {
     triggerFlipAnimation("next");
     readerState.spreadIdx += 1;
     readerState.mobileSide = "left";
+    readerState.selectedSentence = null;
+    readerState.marginExplain = null;
     renderReader();
+    document.getElementById("reader-page-left").scrollTop = 0;
+    document.getElementById("reader-page-right").scrollTop = 0;
     return;
   }
   if (readerState.chapterIdx < readerState.book.chapters.length - 1) {
@@ -757,7 +835,11 @@ function flipPrev() {
     triggerFlipAnimation("prev");
     readerState.spreadIdx -= 1;
     readerState.mobileSide = "left";
+    readerState.selectedSentence = null;
+    readerState.marginExplain = null;
     renderReader();
+    document.getElementById("reader-page-left").scrollTop = 0;
+    document.getElementById("reader-page-right").scrollTop = 0;
     return;
   }
   if (readerState.chapterIdx > 0) {
@@ -879,12 +961,130 @@ function closeReader() {
   }
 }
 
+function renderToc() {
+  const book = readerState.book;
+  const list = document.getElementById("toc-list");
+  if (!book || !list) return;
+
+  document.querySelectorAll(".toc-tab").forEach((t) => {
+    t.classList.toggle("active", t.dataset.tocTab === readerState.tocTab);
+  });
+
+  const chapters = book.chapters || [];
+  const flower =
+    typeof window.getSelectedFlower === "function"
+      ? window.getSelectedFlower()
+      : { file: "/assets/flowers/forget-me-not.png" };
+
+  if (readerState.tocTab === "bookmarks") {
+    const allBms = getAllBookBookmarks(book);
+    if (!allBms.length) {
+      list.innerHTML = `<p class="toc-empty">no bookmarks yet — tap bookmark on any page to tuck a flower there.</p>`;
+      return;
+    }
+    list.innerHTML = allBms
+      .map(
+        (b, i) => `
+        <button type="button" class="toc-row ${
+          b.chapterIdx === readerState.chapterIdx && b.spreadIdx === readerState.spreadIdx ? "active" : ""
+        }" data-toc-ch="${b.chapterIdx}" data-toc-sp="${b.spreadIdx}">
+          <span class="toc-row-left">
+            <span class="toc-num">${i + 1}</span>
+            <span class="toc-title">${escapeHtml(b.title)}</span>
+          </span>
+          <span class="toc-row-right">
+            <span>spread ${b.spreadIdx + 1}</span>
+            <img class="toc-bm-mark" src="${flower.file}" alt="" />
+          </span>
+        </button>`
+      )
+      .join("");
+  } else {
+    list.innerHTML = chapters
+      .map((c, idx) => {
+        const ret = c.retention ?? 50;
+        const st = c.status || "due";
+        const sc = Math.max(1, Math.ceil(paginateSentences(splitSentencesClient(c.content)).length / 2));
+        let hasBm = false;
+        for (let si = 0; si < sc; si += 1) {
+          if (isSpreadBookmarked(c, si)) {
+            hasBm = true;
+            break;
+          }
+        }
+        return `
+          <button type="button" class="toc-row ${idx === readerState.chapterIdx ? "active" : ""}" data-toc-ch="${idx}" data-toc-sp="0">
+            <span class="toc-row-left">
+              <span class="toc-num">${idx + 1}</span>
+              <span class="toc-title">${escapeHtml(c.title)}</span>
+            </span>
+            <span class="toc-row-right">
+              ${hasBm ? `<img class="toc-bm-mark" src="${flower.file}" alt="" />` : ""}
+              <span class="ink-dot ${escapeHtml(st)}"></span>
+              <span>${ret}%</span>
+            </span>
+          </button>`;
+      })
+      .join("");
+  }
+
+  list.querySelectorAll("[data-toc-ch]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetChIdx = Number(btn.dataset.tocCh);
+      const targetSpIdx = Number(btn.dataset.tocSp || 0);
+      if (Number.isNaN(targetChIdx) || !chapters[targetChIdx]) return;
+      const goingForward =
+        targetChIdx > readerState.chapterIdx ||
+        (targetChIdx === readerState.chapterIdx && targetSpIdx > readerState.spreadIdx);
+      closeToc();
+      triggerFlipAnimation(goingForward ? "next" : "prev");
+      readerState.chapterIdx = targetChIdx;
+      readerState.spreadIdx = targetSpIdx;
+      readerState.tab = "read";
+      readerState.mobileSide = "left";
+      readerState.selectedSentence = null;
+      readerState.marginExplain = null;
+      const targetCh = currentChapter();
+      if (targetCh && typeof window.saveLastChapter === "function") {
+        window.saveLastChapter(readerState.book.id, targetCh.id);
+      }
+      renderReader();
+      document.getElementById("reader-page-left").scrollTop = 0;
+      document.getElementById("reader-page-right").scrollTop = 0;
+    });
+  });
+}
+
+function openToc(tab = "chapters") {
+  readerState.tocTab = tab;
+  renderToc();
+  document.getElementById("toc-backdrop").hidden = false;
+}
+
+function closeToc() {
+  const bd = document.getElementById("toc-backdrop");
+  if (bd) bd.hidden = true;
+}
+
 function initReader() {
   document.getElementById("reader-close-btn").addEventListener("click", closeReader);
   document.getElementById("flip-next-btn").addEventListener("click", flipNext);
   document.getElementById("flip-prev-btn").addEventListener("click", flipPrev);
   document.getElementById("folio-next").addEventListener("click", flipNext);
   document.getElementById("folio-prev").addEventListener("click", flipPrev);
+
+  document.getElementById("reader-toc-btn").addEventListener("click", () => openToc("chapters"));
+  document.getElementById("page-counter").addEventListener("click", () => openToc("chapters"));
+  document.getElementById("toc-close-btn").addEventListener("click", closeToc);
+  document.getElementById("toc-backdrop").addEventListener("click", (e) => {
+    if (e.target.id === "toc-backdrop") closeToc();
+  });
+  document.querySelectorAll(".toc-tab").forEach((t) => {
+    t.addEventListener("click", () => {
+      readerState.tocTab = t.dataset.tocTab;
+      renderToc();
+    });
+  });
 
   document.getElementById("reader-mute-btn").addEventListener("click", () => {
     readerState.soundMuted = !readerState.soundMuted;
@@ -947,7 +1147,21 @@ function initReader() {
     if (!readerState.isOpen) return;
     const tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" || tag === "textarea") return;
-    if (e.key === "Escape") closeReader();
+    if (e.key === "Escape") {
+      const toc = document.getElementById("toc-backdrop");
+      if (toc && !toc.hidden) {
+        closeToc();
+        return;
+      }
+      if (readerState.marginExplain || readerState.explainLoading) {
+        readerState.marginExplain = null;
+        readerState.explainLoading = false;
+        readerState.selectedSentence = null;
+        renderReader();
+        return;
+      }
+      closeReader();
+    }
     if (e.key === "ArrowRight") flipNext();
     if (e.key === "ArrowLeft") flipPrev();
   });

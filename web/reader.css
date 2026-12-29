@@ -157,6 +157,196 @@
   filter: brightness(1.03);
 }
 
+.reader-bar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.folio-counter-btn {
+  font-family: var(--font-book);
+  font-style: italic;
+  font-size: 0.84rem;
+  color: var(--chrome-ink);
+  padding: 0.2rem 0.45rem;
+  border-radius: 999px;
+  transition: background-color 0.18s ease;
+}
+
+.folio-counter-btn:hover {
+  background: var(--paper-edge);
+}
+
+/* Table of Contents & Bookmarks Sheet */
+.toc-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  background: rgba(12, 16, 36, 0.42);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.toc-backdrop[hidden] {
+  display: none;
+}
+
+.toc-sheet {
+  width: min(100%, 460px);
+  max-height: min(78dvh, 580px);
+  background: var(--paper);
+  color: var(--paper-ink);
+  border-radius: 20px;
+  border: 1px solid var(--chrome-border);
+  box-shadow: 0 26px 60px -12px rgba(10, 14, 34, 0.48);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.toc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid var(--paper-rule);
+}
+
+.toc-tabs {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--paper-edge);
+  padding: 3px;
+  border-radius: 999px;
+}
+
+.toc-tab {
+  min-height: 30px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--paper-muted);
+}
+
+.toc-tab.active {
+  background: var(--ink-accent);
+  color: #fffdf7;
+}
+
+[data-theme="night"] .toc-tab.active {
+  color: #1c2036;
+}
+
+.toc-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.5rem;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .toc-list {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(170, 178, 206, 0.32) transparent;
+  }
+}
+
+.toc-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.toc-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.toc-list::-webkit-scrollbar-thumb {
+  background: rgba(170, 178, 206, 0.28);
+  border-radius: 999px;
+}
+
+.toc-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(170, 178, 206, 0.5);
+}
+
+.toc-list::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.toc-row {
+  width: 100%;
+  text-align: left;
+  padding: 0.62rem 0.75rem;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  transition: background-color 0.15s ease;
+}
+
+.toc-row:hover {
+  background: var(--paper-edge);
+}
+
+.toc-row.active {
+  background: var(--hl-wash);
+}
+
+.toc-row-left {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.toc-num {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--paper-muted);
+  min-width: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.toc-title {
+  font-family: var(--font-book);
+  font-size: 0.92rem;
+  color: var(--paper-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toc-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--paper-muted);
+  flex-shrink: 0;
+}
+
+.toc-bm-mark {
+  width: 14px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.toc-empty {
+  margin: 1.5rem 1rem;
+  text-align: center;
+  font-family: var(--font-book);
+  font-style: italic;
+  font-size: 0.88rem;
+  color: var(--paper-muted);
+}
+
 .reader-chip svg {
   width: 14px;
   height: 14px;
@@ -383,8 +573,8 @@
   overflow-y: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  /* Extra generous margins = instant reading calm! */
-  padding: clamp(1.35rem, 3.6dvh, 2.2rem) clamp(1.35rem, 3.3vw, 2.65rem) 2rem;
+  /* Zero top/bottom padding here so sticky running-head & folio stay pinned cleanly! */
+  padding: 0 clamp(1.35rem, 3.3vw, 2.65rem);
   display: flex;
   flex-direction: column;
   background: var(--paper);
@@ -575,6 +765,10 @@
    Airy Book Typography — Calm, Uncluttered, Easy on Eyes
    -------------------------------------------------------------------------- */
 .running-head {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--paper);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -585,10 +779,11 @@
   letter-spacing: 0.07em;
   text-transform: lowercase;
   color: var(--paper-muted);
-  padding-bottom: 0.55rem;
+  padding: clamp(1.15rem, 2.8dvh, 1.75rem) 0 0.55rem;
   border-bottom: 1px solid var(--paper-rule);
-  margin-bottom: clamp(0.85rem, 2.2dvh, 1.35rem);
+  margin-bottom: clamp(0.75rem, 2dvh, 1.2rem);
   flex-shrink: 0;
+  box-shadow: 0 6px 10px -8px var(--paper);
 }
 
 .ink-pill {
@@ -665,15 +860,20 @@
 }
 
 .folio-num {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  background: var(--paper);
   margin-top: auto;
-  padding-top: 0.8rem;
+  padding: 0.65rem 0 clamp(0.9rem, 2.2dvh, 1.35rem);
   text-align: center;
   font-family: var(--font-book);
   font-style: italic;
   font-size: 0.76rem;
   color: var(--paper-muted);
-  opacity: 0.78;
+  opacity: 1; /* Keep paper background 100% opaque so scrolling text never bleeds behind! */
   flex-shrink: 0;
+  box-shadow: 0 -8px 12px -8px var(--paper);
 }
 
 .anchors-box {
@@ -885,13 +1085,146 @@
 /* --------------------------------------------------------------------------
    Soft Sunny Margin Sticky Notes & Minimal Notebook Inputs
    -------------------------------------------------------------------------- */
+.floating-margin-note {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 52px;
+  z-index: 24;
+  pointer-events: auto;
+  animation: sticky-float-in 0.2s cubic-bezier(0.22, 0.85, 0.35, 1);
+}
+
+.floating-margin-note[hidden] {
+  display: none;
+}
+
+@media (min-width: 820px) {
+  .floating-margin-note {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    max-width: calc(50% - 6%);
+  }
+
+  .floating-margin-note[data-side="left"] {
+    left: 4%;
+    right: 54%;
+  }
+
+  .floating-margin-note[data-side="right"] {
+    left: 54%;
+    right: 4%;
+  }
+
+  /* Crisp speech-bubble pointer tail pointing toward the highlighted excerpt */
+  .floating-margin-note::after {
+    content: "";
+    position: absolute;
+    top: var(--tail-y, 50%);
+    width: 16px;
+    height: 16px;
+    background: var(--note-wash);
+    transform: translateY(-50%) rotate(45deg);
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .floating-margin-note[data-side="left"]::after {
+    right: -8px;
+    border-top: 1px solid rgba(45, 36, 12, 0.14);
+    border-right: 1px solid rgba(45, 36, 12, 0.14);
+    box-shadow: 4px -4px 10px -4px rgba(20, 18, 8, 0.12);
+  }
+
+  .floating-margin-note[data-side="right"]::after {
+    left: -8px;
+    border-bottom: 1px solid rgba(45, 36, 12, 0.14);
+    border-left: 1px solid rgba(45, 36, 12, 0.14);
+    box-shadow: -4px 4px 10px -4px rgba(20, 18, 8, 0.12);
+  }
+
+  [data-theme="night"] .floating-margin-note[data-side="left"]::after {
+    border-top-color: rgba(255, 232, 160, 0.2);
+    border-right-color: rgba(255, 232, 160, 0.2);
+  }
+
+  [data-theme="night"] .floating-margin-note[data-side="right"]::after {
+    border-bottom-color: rgba(255, 232, 160, 0.2);
+    border-left-color: rgba(255, 232, 160, 0.2);
+  }
+}
+
+@keyframes sticky-float-in {
+  from { opacity: 0; transform: translateY(-44%) scale(0.96); }
+  to { opacity: 1; transform: translateY(-50%) scale(1); }
+}
+
+@media (max-width: 819px) {
+  @keyframes sticky-float-in {
+    from { opacity: 0; transform: translateY(10px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}
+
 .margin-sticky {
   background: var(--note-wash);
   color: var(--note-ink);
-  border-radius: 10px;
-  padding: 0.8rem 0.95rem;
+  border-radius: 12px;
+  padding: 0.9rem 1.05rem;
   margin-bottom: 0.95rem;
   box-shadow: 0 6px 18px -10px rgba(45, 36, 12, 0.2);
+}
+
+.margin-sticky.is-floating {
+  margin-bottom: 0;
+  max-height: min(68vh, 420px);
+  overflow-y: auto;
+  border: 1px solid rgba(45, 36, 12, 0.14);
+  box-shadow:
+    0 22px 48px -12px rgba(20, 18, 8, 0.34),
+    0 6px 14px -4px rgba(20, 18, 8, 0.14);
+}
+
+[data-theme="night"] .margin-sticky.is-floating {
+  border-color: rgba(255, 232, 160, 0.2);
+  box-shadow:
+    0 24px 52px -12px rgba(0, 0, 0, 0.58),
+    0 6px 16px -4px rgba(0, 0, 0, 0.36);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .margin-sticky.is-floating {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(90, 74, 30, 0.28) transparent;
+  }
+}
+
+.margin-sticky.is-floating::-webkit-scrollbar {
+  width: 4px;
+}
+
+.margin-sticky.is-floating::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.margin-sticky.is-floating::-webkit-scrollbar-thumb {
+  background: rgba(90, 74, 30, 0.28);
+  border-radius: 999px;
+}
+
+.margin-sticky.is-floating::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.margin-sticky .mn-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.3rem;
 }
 
 .margin-sticky .mn-label {
@@ -900,22 +1233,62 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   opacity: 0.72;
-  margin: 0 0 0.22rem;
+  margin: 0;
+}
+
+.margin-sticky .mn-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: inherit;
+  opacity: 0.7;
+  background: rgba(0, 0, 0, 0.06);
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.margin-sticky .mn-close:hover {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+[data-theme="night"] .margin-sticky .mn-close {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="night"] .margin-sticky .mn-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.margin-sticky .mn-close svg {
+  width: 13px;
+  height: 13px;
 }
 
 .margin-sticky .mn-quote {
   font-family: var(--font-book);
   font-style: italic;
   font-size: 0.84rem;
-  margin: 0 0 0.35rem;
+  margin: 0 0 0.42rem;
   opacity: 0.84;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .margin-sticky .mn-body {
   font-family: var(--font-book);
   margin: 0;
-  font-size: 0.88rem;
-  line-height: 1.54;
+  font-size: 0.9rem;
+  line-height: 1.56;
+}
+
+.margin-sticky .mn-loading {
+  opacity: 0.78;
+  font-style: italic;
 }
 
 .notebook-form {
@@ -1002,6 +1375,11 @@
 
 [data-theme="night"] .nb-save-btn { color: #1c2036; }
 .nb-save-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }
+
+/* Add subtle bottom breathing room inside non-read right tabs (which don't have a folio) */
+.page-right > :last-child:not(.folio-num) {
+  margin-bottom: clamp(1.1rem, 2.6dvh, 1.7rem);
+}
 
 .saved-notes { display: flex; flex-direction: column; gap: 0.65rem; }
 
