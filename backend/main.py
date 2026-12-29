@@ -7,9 +7,11 @@ Run locally from the project root with:
 from __future__ import annotations
 
 from pathlib import Path
+import re
+import uuid
 from typing import List, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -29,6 +31,38 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+SESSION_COOKIE_NAME = "kitaabie_sid"
+_VALID_SID_RE = re.compile(r"^[a-zA-Z0-9_-]{8,64}$")
+
+
+@app.middleware("http")
+async def isolate_visitor_session(request: Request, call_next):
+    """Give every browser its own private bookshelf via an HttpOnly cookie (no login)."""
+    incoming_sid = request.cookies.get(SESSION_COOKIE_NAME)
+    is_new = False
+    if incoming_sid and _VALID_SID_RE.match(incoming_sid):
+        sid = incoming_sid
+    else:
+        sid = f"u-{uuid.uuid4().hex}"
+        is_new = True
+
+    store.set_current_session(sid)
+    try:
+        response = await call_next(request)
+    finally:
+        store.set_current_session(None)
+
+    if is_new:
+        response.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=sid,
+            max_age=60 * 60 * 24 * 365,
+            httponly=True,
+            samesite="lax",
+            path="/",
+        )
+    return response
 
 
 # ---------------------------------------------------------------------------

@@ -7,11 +7,42 @@ and comes pre-seeded with 3 rich sample books so the app feels alive on first lo
 from __future__ import annotations
 
 import json
+import re
 import uuid
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .config import BOOKMARKS_DIR, DATA_DIR, DB_PATH, SM2_INTERVALS
+
+# Per-visitor session isolation (zero login wall!). Each browser gets an
+# HttpOnly cookie `kitaabie_sid` pointing to its own private JSON file and
+# voice_bookmarks folder under data/sessions/<sid>/.
+SESSIONS_DIR = DATA_DIR / "sessions"
+_SAFE_SID_RE = re.compile(r"^[a-zA-Z0-9_-]{8,64}$")
+_current_sid: ContextVar[Optional[str]] = ContextVar("kitaabie_sid", default=None)
+
+
+def set_current_session(sid: Optional[str]) -> None:
+    if sid and _SAFE_SID_RE.match(sid):
+        _current_sid.set(sid)
+    else:
+        _current_sid.set(None)
+
+
+def _active_db_path() -> Path:
+    sid = _current_sid.get()
+    if sid:
+        return SESSIONS_DIR / sid / "store.json"
+    return DB_PATH
+
+
+def _active_bookmarks_dir() -> Path:
+    sid = _current_sid.get()
+    if sid:
+        return SESSIONS_DIR / sid / "voice_bookmarks"
+    return BOOKMARKS_DIR
 
 
 def _now_iso() -> str:
@@ -234,17 +265,19 @@ def _compute_status(chapter: Dict[str, Any]) -> str:
 
 
 def load_store() -> Dict[str, Any]:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    if not DB_PATH.exists():
+    db_path = _active_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    if not db_path.exists():
         data = _seed_data()
         save_store(data)
         return data
-    return json.loads(DB_PATH.read_text(encoding="utf-8"))
+    return json.loads(db_path.read_text(encoding="utf-8"))
 
 
 def save_store(data: Dict[str, Any]) -> None:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    DB_PATH.write_text(
+    db_path = _active_db_path()
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    db_path.write_text(
         json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
     )
 
@@ -509,12 +542,13 @@ def save_voice_bookmark(
     """Save the reader's own winning recall clip on disk and attach metadata to the chapter."""
     if not audio_bytes:
         return None
-    BOOKMARKS_DIR.mkdir(parents=True, exist_ok=True)
+    bm_dir = _active_bookmarks_dir()
+    bm_dir.mkdir(parents=True, exist_ok=True)
     safe_ext = ext if ext in (".webm", ".mp3", ".wav", ".m4a", ".ogg") else ".webm"
     # Remove any previous clip for this chapter with a different extension.
-    for old in BOOKMARKS_DIR.glob(f"{chapter_id}.*"):
+    for old in bm_dir.glob(f"{chapter_id}.*"):
         old.unlink(missing_ok=True)
-    dest = BOOKMARKS_DIR / f"{chapter_id}{safe_ext}"
+    dest = bm_dir / f"{chapter_id}{safe_ext}"
     dest.write_bytes(audio_bytes)
 
     _, chapter, store = get_book_and_chapter(book_id, chapter_id)
@@ -531,9 +565,10 @@ def save_voice_bookmark(
 
 
 def find_voice_bookmark_path(chapter_id: str) -> Optional[Any]:
-    if not BOOKMARKS_DIR.exists():
+    bm_dir = _active_bookmarks_dir()
+    if not bm_dir.exists():
         return None
-    matches = sorted(BOOKMARKS_DIR.glob(f"{chapter_id}.*"))
+    matches = sorted(bm_dir.glob(f"{chapter_id}.*"))
     return matches[0] if matches else None
 
 
