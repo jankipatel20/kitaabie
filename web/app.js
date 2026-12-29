@@ -45,26 +45,28 @@ function getSpineStyle(book, index) {
   // Golden-angle-like stride through SPINE_PALETTE avoids adjacent repeats!
   const colorIdx = (index * 3 + (seed % 2)) % SPINE_PALETTE.length;
   const color = SPINE_PALETTE[colorIdx];
-  const width = 48 + (seed % 18); // 48px .. 65px
-  const height = 236 + ((seed >> 3) % 52); // 236px .. 287px
+  const width = 32 + (seed % 13); // 32px .. 44px — sleek slim indie-bookshop spines!
+  const height = 228 + ((seed >> 3) % 52); // 228px .. 279px
   const tilts = [-0.6, 0, 0.4, 0, -0.4, 0.7, 0];
   const tilt = tilts[index % tilts.length];
   return { ...color, width, height, tilt };
 }
 
-/* Live local device clock (updates cleanly every second!) */
-function startLocalClock() {
+/* Live local device clock (updates cleanly every second, honors 12h/24h setting!) */
+function updateClockNow() {
   const node = el("clock-display");
-  const update = () => {
-    const now = new Date();
-    node.textContent = now.toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
-  };
-  update();
-  setInterval(update, 1000);
+  if (!node) return;
+  const hour12 = window.kitaabiePrefs ? !window.kitaabiePrefs.clock24 : false;
+  node.textContent = new Date().toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12,
+  });
+}
+
+function startLocalClock() {
+  updateClockNow();
+  setInterval(updateClockNow, 1000);
 }
 
 function escapeHtml(str) {
@@ -130,13 +132,13 @@ function showPeek(book, spineColor) {
   el("peek-remove").hidden = false;
 }
 
-/* Step 3 hook — will open the 3D page-fold physical book reader */
-function openBook(bookId, chapterId = null, startTab = "read") {
+/* Step 3 hook — passes exact spine element so the book flies off the shelf! */
+function openBook(bookId, chapterId = null, startTab = "read", sourceEl = null) {
   const book = state.library?.books.find((b) => b.id === bookId);
   if (!book) return;
-  const ch = book.chapters.find((c) => c.id === chapterId) || book.chapters[0];
-  const chName = ch ? ` — ${ch.title}` : "";
-  showToast(`opening "${book.title}"${chName} (${startTab}) · step 3 next`);
+  if (typeof window.openKitaabieBook === "function") {
+    window.openKitaabieBook(book, chapterId, startTab, sourceEl);
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -162,19 +164,26 @@ function renderShelf() {
   const sampleCount = books.filter((b) => b.is_sample).length;
   el("clear-samples-btn").hidden = sampleCount === 0;
 
+  const peekSlot = document.querySelector(".peek-slot");
   if (!books.length) {
+    if (peekSlot) peekSlot.style.visibility = "hidden";
     el("shelf-summary").textContent = "an empty shelf waiting for its first book";
     stage.innerHTML = `
       <div class="empty-shelf">
         <p>add a photo, pdf, or excerpt to start stacking your books.</p>
-        <button type="button" class="add-trigger" id="empty-add-btn">add first book</button>
+        <div style="display:flex;flex-wrap:wrap;gap:0.65rem;justify-content:center;align-items:center">
+          <button type="button" class="add-trigger" id="empty-add-btn">add first book</button>
+          <button type="button" class="corner-icon-btn" id="restore-samples-btn" style="font-size:0.82rem;border:1px solid var(--sky-border)">load 3 samples</button>
+        </div>
       </div>
       <div class="shelf-ledge"></div>
     `;
     el("empty-add-btn").addEventListener("click", openAddModal);
+    el("restore-samples-btn").addEventListener("click", handleRestoreSamples);
     showPeek(null);
     return;
   }
+  if (peekSlot) peekSlot.style.visibility = "visible";
 
   const dueCount = (state.library?.due_queue || []).length;
   el("shelf-summary").textContent = `${books.length} ${
@@ -211,6 +220,14 @@ function renderShelf() {
             .split(/\s+/)
             .slice(-1)[0] || "";
           const isNew = state.newestBookId === book.id;
+          const hasBookmark = chapters.some((c) => c.voice_bookmark && c.voice_bookmark.url);
+          const flowerObj =
+            typeof window.getSelectedFlower === "function"
+              ? window.getSelectedFlower()
+              : { file: "/assets/flowers/forget-me-not.png" };
+          const flowerHtml = hasBookmark
+            ? `<img src="${flowerObj.file}" alt="" class="spine-flower" aria-hidden="true" />`
+            : "";
 
           return `
             <button
@@ -227,6 +244,7 @@ function renderShelf() {
               "
               aria-label="${escapeHtml(book.title)} by ${escapeHtml(book.author)}, ${ret}% ink"
             >
+              ${flowerHtml}
               ${sticker}
               <span class="spine-pips" aria-hidden="true">${pipsHtml}</span>
               <span class="spine-title">${escapeHtml(book.title)}</span>
@@ -251,7 +269,7 @@ function renderShelf() {
     const s = styleMap.get(id);
     btn.addEventListener("mouseenter", () => showPeek(book, s.bg));
     btn.addEventListener("focus", () => showPeek(book, s.bg));
-    btn.addEventListener("click", () => openBook(id));
+    btn.addEventListener("click", () => openBook(id, null, "read", btn));
   });
 
   // Reset newestBookId after pop-in finishes
@@ -393,6 +411,18 @@ async function handleClearSamples() {
     showToast("sample books cleared");
   } catch (err) {
     showToast(err.message || "could not clear samples");
+  }
+}
+
+async function handleRestoreSamples() {
+  try {
+    const res = await fetch("/api/books/restore-samples", { method: "POST" });
+    if (!res.ok) throw new Error("failed to load samples");
+    const data = await res.json();
+    await loadLibrary();
+    showToast(`loaded ${data.added_count} sample books`);
+  } catch (err) {
+    showToast(err.message || "could not load samples");
   }
 }
 

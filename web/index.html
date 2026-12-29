@@ -10,16 +10,69 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Kitaabie" />
     <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png" />
+    <link rel="apple-touch-icon" href="/assets/icon-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Instrument+Serif:ital@0;1&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Instrument+Serif:ital@0;1&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/styles.css" />
-    <title>kitaabie — your living bookshelf</title>
+    <link rel="stylesheet" href="/styles.css?v=26" />
+    <link rel="stylesheet" href="/reader.css?v=26" />
+    <title>kitaabie</title>
   </head>
   <body>
+    <!-- Crisp 1-second pixel book opening sprite (runs once per tab session) -->
+    <div class="kitaabie-splash" id="kitaabie-splash" aria-hidden="true">
+      <div class="splash-sprite" id="splash-sprite" data-frame="0">
+        <!-- Closed -> cracking open -> wide spread -> butterfly/petal lifts! -->
+        <svg class="sp-frame sp-f0" viewBox="0 0 24 20" shape-rendering="crispEdges">
+          <rect x="7" y="4" width="10" height="13" fill="#FFFDF7"/>
+          <rect x="6" y="3" width="11" height="1" fill="#18224A"/>
+          <rect x="6" y="17" width="11" height="1" fill="#18224A"/>
+          <rect x="6" y="3" width="2" height="15" fill="#FF6B2B"/>
+          <rect x="8" y="4" width="9" height="13" fill="#FF8C55"/>
+          <rect x="10" y="7" width="5" height="1" fill="#FFF5D6"/>
+          <rect x="10" y="9" width="4" height="1" fill="#FFF5D6"/>
+        </svg>
+        <svg class="sp-frame sp-f1" viewBox="0 0 24 20" shape-rendering="crispEdges">
+          <rect x="4" y="4" width="8" height="13" fill="#FF8C55"/>
+          <rect x="12" y="4" width="8" height="13" fill="#FFFDF7"/>
+          <rect x="11" y="4" width="2" height="13" fill="#E8D8B0"/>
+          <rect x="14" y="7" width="4" height="1" fill="#9BA2BA"/>
+          <rect x="14" y="9" width="4" height="1" fill="#FFE066"/>
+          <rect x="14" y="11" width="3" height="1" fill="#9BA2BA"/>
+          <rect x="11" y="2" width="2" height="2" fill="#76AEF5"/>
+        </svg>
+        <svg class="sp-frame sp-f2" viewBox="0 0 24 20" shape-rendering="crispEdges">
+          <rect x="2" y="5" width="20" height="12" fill="#1C264F"/>
+          <rect x="3" y="4" width="9" height="12" fill="#FFFDF7"/>
+          <rect x="12" y="4" width="9" height="12" fill="#FFFDF7"/>
+          <rect x="11" y="4" width="2" height="12" fill="#E4D6B8"/>
+          <rect x="5" y="7" width="5" height="1" fill="#9BA2BA"/>
+          <rect x="5" y="9" width="5" height="1" fill="#FFE066"/>
+          <rect x="14" y="7" width="5" height="1" fill="#9BA2BA"/>
+          <rect x="14" y="10" width="4" height="1" fill="#9BA2BA"/>
+          <rect x="11" y="1" width="2" height="2" fill="#76AEF5"/>
+          <rect x="10" y="2" width="1" height="1" fill="#76AEF5"/>
+          <rect x="13" y="2" width="1" height="1" fill="#76AEF5"/>
+        </svg>
+        <svg class="sp-frame sp-f3" viewBox="0 0 24 20" shape-rendering="crispEdges">
+          <rect x="2" y="6" width="20" height="11" fill="#1C264F"/>
+          <rect x="3" y="5" width="9" height="11" fill="#FFFDF7"/>
+          <rect x="12" y="5" width="9" height="11" fill="#FFFDF7"/>
+          <rect x="11" y="5" width="2" height="11" fill="#E4D6B8"/>
+          <rect x="5" y="8" width="5" height="1" fill="#FFE066"/>
+          <rect x="14" y="8" width="5" height="1" fill="#9BA2BA"/>
+          <rect x="14" y="10" width="4" height="1" fill="#9BA2BA"/>
+          <rect x="15" y="1" width="2" height="2" fill="#FF7EA5"/>
+          <rect x="17" y="0" width="1" height="1" fill="#FFF2B2"/>
+          <rect x="6" y="2" width="2" height="2" fill="#FFF2B2"/>
+        </svg>
+      </div>
+      <div class="splash-wordmark">kitaabie</div>
+    </div>
     <!-- Split Pixel World: Cobalt Sky above + Butter-Yellow Meadow below -->
     <div class="world-layer" aria-hidden="true">
       <div class="sky-half">
@@ -134,9 +187,9 @@
     </div>
 
     <main class="stage">
-      <!-- Minimal Corner Chrome -->
+      <!-- Minimal Corner Chrome: live clock top-left, actions top-right -->
       <header class="corner-top">
-        <a href="/" class="wordmark" aria-label="kitaabie home">kitaabie</a>
+        <div class="corner-clock" id="clock-display" aria-label="Local time">--:--</div>
 
         <div class="corner-right">
           <button
@@ -168,6 +221,35 @@
             </svg>
           </button>
 
+          <!-- Subtle Optional Guide (?) Icon -->
+          <button
+            type="button"
+            class="corner-icon-btn"
+            id="open-guide-btn"
+            aria-label="How Kitaabie works"
+            title="How Kitaabie works"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9.5" />
+              <path d="M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.2-2.5 3.6" />
+              <circle cx="12" cy="17.1" r="0.6" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
+
+          <!-- Settings Gear Icon (matching line art) -->
+          <button
+            type="button"
+            class="corner-icon-btn"
+            id="open-settings-btn"
+            aria-label="Open settings"
+            title="Settings & bookmarks"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+
           <button
             type="button"
             class="add-trigger"
@@ -182,10 +264,10 @@
         </div>
       </header>
 
-      <!-- Centered Hero: Live Local Device Time + Standing Book Stack -->
+      <!-- Centered Hero: Dreamy kitaabie wordmark + Standing Book Stack -->
       <section class="shelf-hero" aria-label="Your Bookshelf">
         <div class="hero-caption">
-          <div class="clock-display" id="clock-display">--:--</div>
+          <h1 class="wordmark-hero">kitaabie</h1>
           <p class="hero-whisper" id="shelf-summary">your shelf is loading</p>
         </div>
 
@@ -362,8 +444,181 @@
       </div>
     </div>
 
+    <!-- Open-Book Reader Overlay (Tactile Pull-from-Shelf + Cover Hinge + Folded Page Flip) -->
+    <div class="reader-overlay" id="reader-overlay" role="dialog" aria-modal="true" aria-label="Open book">
+      <!-- Ghost flying book used for the seamless pull-off-shelf animation -->
+      <div class="flying-book" id="flying-book" aria-hidden="true">
+        <div class="flying-cover" id="flying-cover">
+          <span class="flying-title" id="flying-title"></span>
+          <span class="flying-author" id="flying-author"></span>
+        </div>
+      </div>
+
+      <!-- Clean minimal header: flip sound on left, crisp close X on right -->
+      <div class="reader-bar">
+        <button type="button" class="reader-chip" id="reader-mute-btn" aria-pressed="false"></button>
+
+        <div class="mobile-side-switch" role="group" aria-label="Switch page side">
+          <button type="button" class="side-btn active" data-side="left">p. 1</button>
+          <button type="button" class="side-btn" data-side="right">p. 2</button>
+        </div>
+
+        <button
+          type="button"
+          class="reader-close-x"
+          id="reader-close-btn"
+          aria-label="Close book"
+          title="Close book"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- The Physical Open Hardcover Book with Stacked Page Edges & Side Tabs -->
+      <div class="book-stage" id="book-stage">
+        <!-- Side Index Bookmark Tabs peeking out the right edge on desktop/iPad -->
+        <nav class="index-tabs" role="tablist" aria-label="Book companion tabs">
+          <button type="button" class="index-tab active" data-tab="read" role="tab">read</button>
+          <button type="button" class="index-tab" data-tab="notes" role="tab">notes</button>
+          <button type="button" class="index-tab" data-tab="listen" role="tab">listen</button>
+          <button type="button" class="index-tab" data-tab="recall" role="tab">recall</button>
+        </nav>
+
+        <div class="hardcover" id="book-shell">
+          <!-- Dynamic pressed-flower bookmark layer (handles current + earlier left + later right!) -->
+          <div id="flower-bookmarks-layer"></div>
+          <!-- Stacked cream paper page thickness on left & right edges -->
+          <div class="paper-stack stack-left" aria-hidden="true"></div>
+          <div class="paper-stack stack-right" aria-hidden="true"></div>
+
+          <div class="book-spread" id="book-spread" data-mobile-side="left">
+            <article class="book-page page-left" id="reader-page-left"></article>
+            <aside class="book-page page-right" id="reader-page-right"></aside>
+
+            <!-- Tactile folded dog-ear corners (click to curl & flip!) -->
+            <button type="button" class="corner-curl curl-prev" id="flip-prev-btn" aria-label="Previous page" title="Previous page">
+              <span class="curl-flap"></span>
+            </button>
+            <button type="button" class="corner-curl curl-next" id="flip-next-btn" aria-label="Next page" title="Next page">
+              <span class="curl-flap"></span>
+            </button>
+
+            <!-- Full diagonal folded-page peel sheet animated on flip -->
+            <div class="peel-sheet" id="flip-sheet" aria-hidden="true">
+              <div class="peel-front"></div>
+              <div class="peel-fold"></div>
+            </div>
+
+            <!-- Front cover hinge that swings open when the book arrives from the shelf -->
+            <div class="cover-hinge" id="cover-hinge" aria-hidden="true">
+              <div class="cover-hinge-face" id="cover-hinge-face">
+                <span class="hinge-ornament"></span>
+                <strong id="hinge-title"></strong>
+                <em id="hinge-author"></em>
+                <span class="hinge-ornament"></span>
+              </div>
+              <div class="cover-hinge-back"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quiet bottom folio hint (zero bulky buttons!) -->
+      <div class="reader-folio">
+        <button type="button" class="folio-arrow" id="folio-prev" aria-label="Previous page">← prev</button>
+        <span id="page-counter">page 1 of 2</span>
+        <button type="button" class="folio-arrow" id="folio-next" aria-label="Next page">next →</button>
+      </div>
+    </div>
+
+    <!-- Settings Modal (Pressed Flower Bookmark Gallery + Preferences) -->
+    <div
+      class="modal-backdrop"
+      id="settings-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-modal-title"
+    >
+      <div class="modal-sheet settings-sheet">
+        <div class="modal-head">
+          <h2 class="modal-title" id="settings-modal-title">settings</h2>
+          <button
+            type="button"
+            class="modal-close"
+            id="close-settings-btn"
+            aria-label="Close settings"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div id="settings-body"></div>
+      </div>
+    </div>
+
+    <!-- Quiet Optional How-It-Works Sheet (Zero forced tutorial spam!) -->
+    <div
+      class="modal-backdrop"
+      id="guide-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="guide-modal-title"
+    >
+      <div class="modal-sheet guide-sheet">
+        <div class="modal-head">
+          <h2 class="modal-title" id="guide-modal-title">how kitaabie works</h2>
+          <button
+            type="button"
+            class="modal-close"
+            id="close-guide-btn"
+            aria-label="Close guide"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <path d="M18 6L6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <ol class="guide-steps">
+          <li>
+            <span class="guide-num">01</span>
+            <div>
+              <strong>pick a spine</strong>
+              <p>open any book on the shelf, or tap <em>+ add</em> to scan a physical page, upload a pdf, or paste an excerpt.</p>
+            </div>
+          </li>
+          <li>
+            <span class="guide-num">02</span>
+            <div>
+              <strong>read, listen, or interrupt</strong>
+              <p>tap any sentence to unpack it, switch to <em>listen</em> for read-aloud across 12 languages, or speak back in hinglish, gujlish, tamil, or english — no toggles.</p>
+            </div>
+          </li>
+          <li>
+            <span class="guide-num">03</span>
+            <div>
+              <strong>remember it</strong>
+              <p>teach the idea back aloud in <em>recall</em>. sarvam prism stamps the page, fades reverse back into rich ink, and your clip saves as a voice bookmark.</p>
+            </div>
+          </li>
+        </ol>
+
+        <p class="guide-footnote">
+          tip — swipe or click the folded corner to turn pages, bookmark chapters with your pressed flower, and customize it in settings.
+        </p>
+      </div>
+    </div>
+
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-    <script src="/app.js"></script>
+    <script src="/native.js?v=26"></script>
+    <script src="/app.js?v=26"></script>
+    <script src="/reader.js?v=26"></script>
+    <script src="/audio.js?v=26"></script>
+    <script src="/recall.js?v=26"></script>
+    <script src="/settings.js?v=26"></script>
   </body>
 </html>
