@@ -153,8 +153,10 @@ async def ingest_book(
                 status_code=400, detail="Upload a page photo/PDF or paste chapter text."
             )
 
+        detected_chapters = sarvam.split_text_into_chapters(content)
+        first_excerpt = detected_chapters[0]["content"] if detected_chapters else content
         meta = sarvam.structure_chapter_from_text(
-            raw_text=content, title_hint=title, author_hint=author
+            raw_text=first_excerpt, title_hint=title, author_hint=author
         )
         book = store.create_book_with_chapter(
             title=meta["title"],
@@ -165,8 +167,13 @@ async def ingest_book(
             feynman_prompt=meta["feynman_prompt"],
             language=language,
             tag="Scanned" if used_doc_ai else "Pasted",
+            extra_chapters=detected_chapters if detected_chapters else None,
         )
-        return {"book": book, "used_doc_ai": used_doc_ai}
+        return {
+            "book": book,
+            "used_doc_ai": used_doc_ai,
+            "chapters_detected": len(book["chapters"]),
+        }
     except HTTPException:
         raise
     except Exception as exc:
@@ -495,15 +502,34 @@ def explain_page_line(req: ExplainLineRequest) -> dict:
         book, chapter, _ = store.get_book_and_chapter(req.book_id, req.chapter_id)
         if chapter is None:
             raise HTTPException(status_code=404, detail="Chapter not found.")
-        if not req.selected_line.strip():
+        line = req.selected_line.strip()
+        if not line:
             raise HTTPException(status_code=400, detail="Select a sentence first.")
-        return sarvam.explain_selected_line(
+
+        cached = store.get_cached_explanation(
+            book_id=book["id"],
+            chapter_id=chapter["id"],
+            selected_line=line,
+            language=req.language,
+        )
+        if cached is not None:
+            return {**cached, "cached": True}
+
+        result = sarvam.explain_selected_line(
             book_title=book["title"],
             chapter_title=chapter["title"],
-            selected_line=req.selected_line.strip(),
+            selected_line=line,
             chapter_content=chapter["content"],
             language=req.language,
         )
+        store.save_cached_explanation(
+            book_id=book["id"],
+            chapter_id=chapter["id"],
+            selected_line=line,
+            language=req.language,
+            result=result,
+        )
+        return {**result, "cached": False}
     except HTTPException:
         raise
     except KeyError as exc:

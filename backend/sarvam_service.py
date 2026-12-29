@@ -158,8 +158,46 @@ def parse_document_bytes(
 
 
 # ---------------------------------------------------------------------------
-# 2. Sarvam 105B — Chapter structuring, 2-host dialogue, live barge-in reply
+# 2. Automatic Chapter Splitter + Sarvam 105B structuring & dialogue
 # ---------------------------------------------------------------------------
+
+_CHAPTER_HEADING_RE = re.compile(
+    r"^\s*(?:#{1,3}\s*)?"
+    r"((?:chapter|chap\.?|part|book|section|prologue|epilogue|preface|अध्याय|प्रकरण)\s*"
+    r"(?:\d+|[IVXLCDM]+)?(?:\s*[:.\-–—]\s*.*)?)"
+    r"\s*$",
+    re.IGNORECASE,
+)
+
+
+def split_text_into_chapters(raw_text: str) -> List[Dict[str, str]]:
+    """Split a full-length PDF/novel into real chapters when headings are present."""
+    lines = (raw_text or "").splitlines()
+    chapters: List[Dict[str, str]] = []
+    cur_title: Optional[str] = None
+    cur_lines: List[str] = []
+
+    def _flush() -> None:
+        body = "\n".join(cur_lines).strip()
+        if len(body) >= 80:
+            chapters.append({"title": cur_title or "Opening", "content": body})
+
+    for line in lines:
+        stripped = line.strip()
+        # Ignore overly long sentences that merely start with the word "Chapter"
+        if 3 <= len(stripped) <= 90 and _CHAPTER_HEADING_RE.match(stripped):
+            _flush()
+            cur_title = re.sub(r"^#{1,3}\s*", "", stripped).strip()
+            cur_lines = []
+        else:
+            cur_lines.append(line)
+    _flush()
+
+    # Keep single chapter if no reliable chapter headings were detected.
+    if len(chapters) < 2:
+        return []
+    return chapters[:80]
+
 
 def structure_chapter_from_text(
     raw_text: str, title_hint: str = "", author_hint: str = ""

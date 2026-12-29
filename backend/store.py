@@ -349,6 +349,7 @@ def create_book_with_chapter(
     feynman_prompt: str,
     language: str = "en-IN",
     tag: str = "Uploaded",
+    extra_chapters: Optional[List[Dict[str, str]]] = None,
 ) -> Dict[str, Any]:
     store = load_store()
     palette = [
@@ -360,21 +361,46 @@ def create_book_with_chapter(
     ]
     cover_color, accent_color = palette[len(store["books"]) % len(palette)]
     book_id = f"book-{uuid.uuid4().hex[:8]}"
-    ch_id = f"ch-{uuid.uuid4().hex[:8]}"
 
-    chapter = {
-        "id": ch_id,
-        "number": 1,
-        "title": chapter_title,
-        "content": content,
-        "core_concepts": core_concepts,
-        "feynman_prompt": feynman_prompt,
-        "last_reviewed_at": None,
-        "next_review_at": _now_iso(),
-        "interval_step": 0,
-        "retention": 40,
-        "status": "due",
-    }
+    chapters_list: List[Dict[str, Any]] = []
+    if extra_chapters and len(extra_chapters) >= 2:
+        for idx, item in enumerate(extra_chapters):
+            chapters_list.append(
+                {
+                    "id": f"ch-{uuid.uuid4().hex[:8]}",
+                    "number": idx + 1,
+                    "title": item["title"],
+                    "content": item["content"],
+                    "core_concepts": core_concepts if idx == 0 else [],
+                    "feynman_prompt": (
+                        feynman_prompt
+                        if idx == 0
+                        else f"Explain the main idea from {item['title']} in your own words."
+                    ),
+                    "last_reviewed_at": None,
+                    "next_review_at": _now_iso(),
+                    "interval_step": 0,
+                    "retention": 40,
+                    "status": "due",
+                }
+            )
+    else:
+        chapters_list.append(
+            {
+                "id": f"ch-{uuid.uuid4().hex[:8]}",
+                "number": 1,
+                "title": chapter_title,
+                "content": content,
+                "core_concepts": core_concepts,
+                "feynman_prompt": feynman_prompt,
+                "last_reviewed_at": None,
+                "next_review_at": _now_iso(),
+                "interval_step": 0,
+                "retention": 40,
+                "status": "due",
+            }
+        )
+
     book = {
         "id": book_id,
         "is_sample": False,
@@ -387,7 +413,7 @@ def create_book_with_chapter(
         "progress": 10,
         "retention": 40,
         "created_at": _now_iso(),
-        "chapters": [chapter],
+        "chapters": chapters_list,
         "margin_notes": [],
     }
     store["books"].insert(0, book)
@@ -524,6 +550,12 @@ def delete_book(book_id: str) -> None:
     store["recall_history"] = [
         r for r in store.get("recall_history", []) if r.get("book_id") != book_id
     ]
+    if "explain_cache" in store:
+        store["explain_cache"] = {
+            k: v
+            for k, v in store["explain_cache"].items()
+            if v.get("book_id") != book_id
+        }
     save_store(store)
 
 
@@ -540,8 +572,55 @@ def clear_sample_books() -> int:
     store["recall_history"] = [
         r for r in store.get("recall_history", []) if r.get("book_id") not in sample_ids
     ]
+    if "explain_cache" in store:
+        store["explain_cache"] = {
+            k: v
+            for k, v in store["explain_cache"].items()
+            if v.get("book_id") not in sample_ids
+        }
     save_store(store)
     return len(sample_ids)
+
+
+def _explain_cache_key(
+    book_id: str, chapter_id: str, selected_line: str, language: str
+) -> str:
+    import hashlib
+
+    norm_line = " ".join((selected_line or "").split()).strip().lower()
+    raw = f"{book_id}::{chapter_id}::{language or 'auto'}::{norm_line}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+
+
+def get_cached_explanation(
+    book_id: str, chapter_id: str, selected_line: str, language: str
+) -> Optional[Dict[str, Any]]:
+    store = load_store()
+    entry = store.get("explain_cache", {}).get(
+        _explain_cache_key(book_id, chapter_id, selected_line, language)
+    )
+    if not entry:
+        return None
+    return entry.get("result")
+
+
+def save_cached_explanation(
+    book_id: str,
+    chapter_id: str,
+    selected_line: str,
+    language: str,
+    result: Dict[str, Any],
+) -> None:
+    store = load_store()
+    cache = store.setdefault("explain_cache", {})
+    key = _explain_cache_key(book_id, chapter_id, selected_line, language)
+    cache[key] = {
+        "book_id": book_id,
+        "chapter_id": chapter_id,
+        "result": result,
+        "saved_at": _now_iso(),
+    }
+    save_store(store)
 
 
 def restore_sample_books() -> int:
