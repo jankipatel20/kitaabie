@@ -155,6 +155,42 @@ function chunkBooksForViewport(books) {
   return rows;
 }
 
+function groupDueByBook(due) {
+  const byBook = new Map();
+  for (const item of due || []) {
+    let group = byBook.get(item.book_id);
+    if (!group) {
+      group = {
+        book_id: item.book_id,
+        book_title: item.book_title,
+        chapters: [],
+      };
+      byBook.set(item.book_id, group);
+    }
+    group.chapters.push(item);
+  }
+  const groups = Array.from(byBook.values()).map((group) => {
+    const byRetention = [...group.chapters].sort(
+      (a, b) =>
+        (a.retention ?? 50) - (b.retention ?? 50) ||
+        (a.chapter_number ?? 0) - (b.chapter_number ?? 0)
+    );
+    const ordered = [...group.chapters].sort(
+      (a, b) => (a.chapter_number ?? 0) - (b.chapter_number ?? 0)
+    );
+    return {
+      ...group,
+      chapters: ordered,
+      primary: byRetention[0],
+      count: group.chapters.length,
+    };
+  });
+  groups.sort(
+    (a, b) => (a.primary.retention ?? 50) - (b.primary.retention ?? 50)
+  );
+  return groups;
+}
+
 /* --------------------------------------------------------------------------
    Render the Standing Book Stack
    -------------------------------------------------------------------------- */
@@ -185,10 +221,10 @@ function renderShelf() {
   }
   if (peekSlot) peekSlot.style.visibility = "visible";
 
-  const dueCount = (state.library?.due_queue || []).length;
+  const dueBooks = groupDueByBook(state.library?.due_queue || []);
   el("shelf-summary").textContent = `${books.length} ${
     books.length === 1 ? "book" : "books"
-  } stacked · ${dueCount} fading`;
+  } stacked · ${dueBooks.length} to recall`;
 
   const rows = chunkBooksForViewport(books);
   const styleMap = new Map();
@@ -287,8 +323,8 @@ function renderMeta() {
   const lib = state.library;
   if (!lib) return;
 
-  const due = lib.due_queue || [];
-  el("due-count").textContent = String(due.length);
+  const dueBooks = groupDueByBook(lib.due_queue || []);
+  el("due-count").textContent = String(dueBooks.length);
   el("streak-text").textContent = `${lib.profile?.streak_days || 0}d streak`;
   el("lang-count").textContent = `${state.languages.length || 12} languages`;
 
@@ -331,24 +367,73 @@ function renderMeta() {
       )
     );
 
-  // Due popover list
+  // Due popover list (grouped: 1 click jumps if 1 chapter; expands inline if multiple)
   const dueList = el("due-list");
-  if (!due.length) {
+  if (!dueBooks.length) {
     dueList.innerHTML = `<p style="margin:0.4rem 0;font-size:0.82rem;color:var(--modal-muted)">all ink is crisp right now.</p>`;
   } else {
-    dueList.innerHTML = due
-      .map(
-        (d) => `
-        <button type="button" class="due-item" data-open-book="${escapeHtml(d.book_id)}" data-open-chapter="${escapeHtml(d.chapter_id)}">
-          <div>
-            <strong>${escapeHtml(d.chapter_title)}</strong>
-            <small>${escapeHtml(d.book_title)}</small>
+    dueList.innerHTML = dueBooks
+      .map((g) => {
+        if (g.count === 1) {
+          return `
+            <button type="button" class="due-item" data-open-book="${escapeHtml(g.book_id)}" data-open-chapter="${escapeHtml(g.primary.chapter_id)}">
+              <div class="due-item-copy">
+                <strong>${escapeHtml(g.book_title)}</strong>
+                <small class="due-subtext">${escapeHtml(g.primary.chapter_title)}</small>
+              </div>
+              <span class="due-pct">${g.primary.retention}%</span>
+            </button>
+          `;
+        }
+        const subItems = g.chapters
+          .map(
+            (ch) => `
+            <button type="button" class="due-subitem" data-open-book="${escapeHtml(g.book_id)}" data-open-chapter="${escapeHtml(ch.chapter_id)}">
+              <span>${escapeHtml(ch.chapter_title)}</span>
+              <span class="due-pct">${ch.retention}%</span>
+            </button>
+          `
+          )
+          .join("");
+        return `
+          <div class="due-group" data-book-group="${escapeHtml(g.book_id)}">
+            <button type="button" class="due-item due-item-toggle" aria-expanded="false">
+              <div class="due-item-copy">
+                <strong>${escapeHtml(g.book_title)}</strong>
+                <div class="due-subrow">
+                  <small class="due-subtext">${escapeHtml(g.primary.chapter_title)}</small>
+                  <span class="due-more-pill">+${g.count - 1} more</span>
+                </div>
+              </div>
+              <span class="due-pct">${g.primary.retention}%</span>
+              <svg class="due-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 6 15 12 9 18" />
+              </svg>
+            </button>
+            <div class="due-sublist" hidden>${subItems}</div>
           </div>
-          <span class="due-pct">${d.retention}%</span>
-        </button>
-      `
-      )
+        `;
+      })
       .join("");
+
+    dueList.querySelectorAll(".due-item-toggle").forEach((toggle) => {
+      toggle.addEventListener("click", () => {
+        const group = toggle.closest(".due-group");
+        const sublist = group.querySelector(".due-sublist");
+        const willOpen = sublist.hidden;
+        dueList.querySelectorAll(".due-group.is-open").forEach((other) => {
+          if (other !== group) {
+            other.classList.remove("is-open");
+            other.querySelector(".due-item-toggle").setAttribute("aria-expanded", "false");
+            other.querySelector(".due-sublist").hidden = true;
+          }
+        });
+        group.classList.toggle("is-open", willOpen);
+        toggle.setAttribute("aria-expanded", String(willOpen));
+        sublist.hidden = !willOpen;
+      });
+    });
+
     dueList.querySelectorAll("[data-open-book]").forEach((btn) =>
       btn.addEventListener("click", () => {
         el("due-popover").hidden = true;
@@ -361,19 +446,49 @@ function renderMeta() {
 /* --------------------------------------------------------------------------
    API Calls
    -------------------------------------------------------------------------- */
+function renderAddLanguagePicker(selectedCode = null) {
+  const langs = state.languages || [];
+  if (!langs.length) return;
+  const hiddenInput = el("book-language");
+  const code = selectedCode || hiddenInput.value || langs[0].code;
+  const active = langs.find((l) => l.code === code) || langs[0];
+  hiddenInput.value = active.code;
+
+  el("book-lang-native").textContent = active.native_label;
+  el("book-lang-label").textContent = active.label;
+
+  const menu = el("book-lang-menu");
+  menu.innerHTML = langs
+    .map(
+      (l) => `
+        <button
+          type="button"
+          class="settings-lang-card ${l.code === active.code ? "active" : ""}"
+          data-add-lang="${escapeHtml(l.code)}"
+          aria-pressed="${l.code === active.code}"
+        >
+          <span class="slc-native">${escapeHtml(l.native_label)}</span>
+          <span class="slc-label">${escapeHtml(l.label)}</span>
+        </button>`
+    )
+    .join("");
+
+  menu.querySelectorAll("[data-add-lang]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      renderAddLanguagePicker(btn.dataset.addLang);
+      menu.hidden = true;
+      el("book-lang-picker").classList.remove("is-open");
+      el("book-lang-trigger").setAttribute("aria-expanded", "false");
+    });
+  });
+}
+
 async function loadHealth() {
   const res = await fetch("/api/health");
   if (!res.ok) throw new Error("Backend offline");
   const data = await res.json();
   state.languages = data.languages || [];
-  el("book-language").innerHTML = state.languages
-    .map(
-      (l) =>
-        `<option value="${escapeHtml(l.code)}">${escapeHtml(l.label)} — ${escapeHtml(
-          l.native_label
-        )}</option>`
-    )
-    .join("");
+  renderAddLanguagePicker("en-IN");
 }
 
 async function loadLibrary() {
@@ -488,6 +603,10 @@ async function handleIngestSubmit(event) {
 
     state.newestBookId = payload.book.id;
     el("ingest-form").reset();
+    renderAddLanguagePicker("en-IN");
+    el("book-lang-menu").hidden = true;
+    el("book-lang-picker").classList.remove("is-open");
+    el("book-lang-trigger").setAttribute("aria-expanded", "false");
     el("file-label").textContent = "snap a book page or pick a pdf";
     closeAddModal();
     await loadLibrary();
@@ -512,6 +631,24 @@ function bindEvents() {
   });
   el("tab-scan").addEventListener("click", () => setIngestMode("scan"));
   el("tab-paste").addEventListener("click", () => setIngestMode("paste"));
+  el("book-lang-trigger").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const picker = el("book-lang-picker");
+    const menu = el("book-lang-menu");
+    const willOpen = menu.hidden;
+    menu.hidden = !willOpen;
+    picker.classList.toggle("is-open", willOpen);
+    el("book-lang-trigger").setAttribute("aria-expanded", String(willOpen));
+  });
+  document.addEventListener("click", (e) => {
+    const picker = el("book-lang-picker");
+    const menu = el("book-lang-menu");
+    if (picker && menu && !menu.hidden && !picker.contains(e.target)) {
+      menu.hidden = true;
+      picker.classList.remove("is-open");
+      el("book-lang-trigger").setAttribute("aria-expanded", "false");
+    }
+  });
   el("book-file").addEventListener("change", (e) => {
     const file = e.target.files[0];
     el("file-label").textContent = file

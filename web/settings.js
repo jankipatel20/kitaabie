@@ -82,12 +82,21 @@ function renderSettingsModal() {
     ? state.languages
     : [{ code: "hinglish", label: "Hinglish", native_label: "Hinglish" }];
 
-  const langOptions = langs
+  const activeLang =
+    langs.find((l) => l.code === prefs.defaultLanguage) || langs[0];
+
+  const langCardsHtml = langs
     .map(
-      (l) =>
-        `<option value="${escapeHtml(l.code)}" ${
-          prefs.defaultLanguage === l.code ? "selected" : ""
-        }>${escapeHtml(l.label)} — ${escapeHtml(l.native_label)}</option>`
+      (l) => `
+        <button
+          type="button"
+          class="settings-lang-card ${prefs.defaultLanguage === l.code ? "active" : ""}"
+          data-lang-code="${escapeHtml(l.code)}"
+          aria-pressed="${prefs.defaultLanguage === l.code}"
+        >
+          <span class="slc-native">${escapeHtml(l.native_label)}</span>
+          <span class="slc-label">${escapeHtml(l.label)}</span>
+        </button>`
     )
     .join("");
 
@@ -100,7 +109,25 @@ function renderSettingsModal() {
 
     <div class="settings-section">
       <div class="settings-label">default reading voice</div>
-      <select class="settings-select" id="setting-default-lang">${langOptions}</select>
+      <div class="settings-lang-picker" id="settings-lang-picker">
+        <button
+          type="button"
+          class="settings-lang-trigger"
+          id="setting-lang-trigger"
+          aria-expanded="false"
+        >
+          <span class="slt-copy">
+            <strong class="slt-native">${escapeHtml(activeLang.native_label)}</strong>
+            <small class="slt-label">${escapeHtml(activeLang.label)}</small>
+          </span>
+          <svg class="slt-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+        <div class="settings-lang-menu" id="setting-lang-menu" hidden>
+          ${langCardsHtml}
+        </div>
+      </div>
     </div>
 
     <div class="settings-rows">
@@ -150,13 +177,30 @@ function renderSettingsModal() {
     });
   });
 
-  document.getElementById("setting-default-lang").addEventListener("change", (e) => {
-    window.kitaabiePrefs.defaultLanguage = e.target.value;
-    savePrefs();
-    if (typeof audioState !== "undefined") {
-      audioState.language = e.target.value;
-    }
-  });
+  const langPicker = document.getElementById("settings-lang-picker");
+  const langTrigger = document.getElementById("setting-lang-trigger");
+  const langMenu = document.getElementById("setting-lang-menu");
+  if (langTrigger && langMenu && langPicker) {
+    langTrigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = langMenu.hidden;
+      langMenu.hidden = !willOpen;
+      langPicker.classList.toggle("is-open", willOpen);
+      langTrigger.setAttribute("aria-expanded", String(willOpen));
+    });
+    langMenu.querySelectorAll("[data-lang-code]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const code = btn.dataset.langCode;
+        window.kitaabiePrefs.defaultLanguage = code;
+        savePrefs();
+        if (typeof audioState !== "undefined") {
+          audioState.language = code;
+        }
+        if (typeof window.kitaabieHaptic === "function") window.kitaabieHaptic(6);
+        renderSettingsModal();
+      });
+    });
+  }
 
   document.getElementById("setting-theme-btn").addEventListener("click", () => {
     const curr = document.documentElement.getAttribute("data-theme");
@@ -200,6 +244,16 @@ function initSettings() {
       if (e.target.id === "settings-modal") closeSettingsModal();
     });
   }
+  document.addEventListener("click", (e) => {
+    const picker = document.getElementById("settings-lang-picker");
+    const menu = document.getElementById("setting-lang-menu");
+    const trigger = document.getElementById("setting-lang-trigger");
+    if (picker && menu && !menu.hidden && !picker.contains(e.target)) {
+      menu.hidden = true;
+      picker.classList.remove("is-open");
+      if (trigger) trigger.setAttribute("aria-expanded", "false");
+    }
+  });
 
   // Optional quiet guide (?) modal
   const guideTrigger = document.getElementById("open-guide-btn");

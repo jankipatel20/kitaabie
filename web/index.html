@@ -18,8 +18,8 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Instrument+Serif:ital@0;1&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="/styles.css?v=26" />
-    <link rel="stylesheet" href="/reader.css?v=26" />
+    <link rel="stylesheet" href="/styles.css?v=39" />
+    <link rel="stylesheet" href="/reader.css?v=39" />
     <title>kitaabie</title>
   </head>
   <body>
@@ -196,11 +196,12 @@
             type="button"
             class="corner-icon-btn"
             id="due-toggle"
-            aria-label="Pages needing recall"
-            title="Pages fading right now"
+            aria-label="Books due for recall"
+            title="Recall queue (fading chapters)"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7.5V12l3 2" />
             </svg>
             <span class="icon-count" id="due-count">0</span>
           </button>
@@ -335,10 +336,10 @@
       </footer>
     </main>
 
-    <!-- Due / Fading Popover -->
-    <aside class="due-popover" id="due-popover" aria-label="Fading pages" hidden>
+    <!-- Due / Recall Queue Popover -->
+    <aside class="due-popover" id="due-popover" aria-label="Books due for recall" hidden>
       <div class="due-head">
-        <span>fading right now</span>
+        <span>due for recall</span>
         <button type="button" class="due-close" id="due-close" aria-label="Close list">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <path d="M18 6L6 18M6 6l12 12" />
@@ -433,8 +434,25 @@
           </div>
 
           <div class="field">
-            <label for="book-language">language</label>
-            <select id="book-language"></select>
+            <label for="book-lang-trigger">language</label>
+            <input type="hidden" id="book-language" value="en-IN" />
+            <div class="settings-lang-picker" id="book-lang-picker">
+              <button
+                type="button"
+                class="settings-lang-trigger"
+                id="book-lang-trigger"
+                aria-expanded="false"
+              >
+                <span class="slt-copy">
+                  <strong class="slt-native" id="book-lang-native">English</strong>
+                  <small class="slt-label" id="book-lang-label">English</small>
+                </span>
+                <svg class="slt-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+              <div class="settings-lang-menu" id="book-lang-menu" hidden></div>
+            </div>
           </div>
 
           <button type="submit" class="modal-submit" id="ingest-submit">
@@ -454,9 +472,17 @@
         </div>
       </div>
 
-      <!-- Clean minimal header: flip sound on left, crisp close X on right -->
+      <!-- Clean minimal header: flip sound + contents on left, crisp close X on right -->
       <div class="reader-bar">
-        <button type="button" class="reader-chip" id="reader-mute-btn" aria-pressed="false"></button>
+        <div class="reader-bar-group">
+          <button type="button" class="reader-chip" id="reader-mute-btn" aria-pressed="false"></button>
+          <button type="button" class="reader-chip" id="reader-toc-btn" aria-haspopup="dialog" title="Table of contents & bookmarks">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+              <path d="M4 6h16M4 12h16M4 18h10" />
+            </svg>
+            <span>contents</span>
+          </button>
+        </div>
 
         <div class="mobile-side-switch" role="group" aria-label="Switch page side">
           <button type="button" class="side-btn active" data-side="left">p. 1</button>
@@ -497,6 +523,15 @@
             <article class="book-page page-left" id="reader-page-left"></article>
             <aside class="book-page page-right" id="reader-page-right"></aside>
 
+            <!-- Floating margin-note sticky overlay (never shifts or replaces pages) -->
+            <div
+              class="floating-margin-note"
+              id="floating-margin-note"
+              role="dialog"
+              aria-label="Margin note"
+              hidden
+            ></div>
+
             <!-- Tactile folded dog-ear corners (click to curl & flip!) -->
             <button type="button" class="corner-curl curl-prev" id="flip-prev-btn" aria-label="Previous page" title="Previous page">
               <span class="curl-flap"></span>
@@ -525,11 +560,29 @@
         </div>
       </div>
 
-      <!-- Quiet bottom folio hint (zero bulky buttons!) -->
+      <!-- Quiet bottom folio hint (center text opens Table of Contents too!) -->
       <div class="reader-folio">
         <button type="button" class="folio-arrow" id="folio-prev" aria-label="Previous page">← prev</button>
-        <span id="page-counter">page 1 of 2</span>
+        <button type="button" class="folio-counter-btn" id="page-counter" title="Open table of contents">page 1 of 2</button>
         <button type="button" class="folio-arrow" id="folio-next" aria-label="Next page">next →</button>
+      </div>
+
+      <!-- Table of Contents & Bookmarks Drawer inside the Reader -->
+      <div class="toc-backdrop" id="toc-backdrop" hidden>
+        <div class="toc-sheet" role="dialog" aria-modal="true" aria-label="Table of contents">
+          <div class="toc-head">
+            <div class="toc-tabs">
+              <button type="button" class="toc-tab active" data-toc-tab="chapters">chapters</button>
+              <button type="button" class="toc-tab" data-toc-tab="bookmarks">bookmarks</button>
+            </div>
+            <button type="button" class="modal-close" id="toc-close-btn" aria-label="Close contents">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+                <path d="M18 6L6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <div class="toc-list" id="toc-list"></div>
+        </div>
       </div>
     </div>
 
@@ -614,11 +667,11 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-    <script src="/native.js?v=26"></script>
-    <script src="/app.js?v=26"></script>
-    <script src="/reader.js?v=26"></script>
-    <script src="/audio.js?v=26"></script>
-    <script src="/recall.js?v=26"></script>
-    <script src="/settings.js?v=26"></script>
+    <script src="/native.js?v=39"></script>
+    <script src="/app.js?v=39"></script>
+    <script src="/reader.js?v=39"></script>
+    <script src="/audio.js?v=39"></script>
+    <script src="/recall.js?v=39"></script>
+    <script src="/settings.js?v=39"></script>
   </body>
 </html>
